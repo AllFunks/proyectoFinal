@@ -1,19 +1,38 @@
 {% extends 'todo/layout.html'%}
 
 {% block content%}    
-    <h1 class="mb-4">Productos</h1>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-1">Productos</h1>
+            <p class="text-secondary mb-0">Administra los productos de tu tienda.</p>
+        </div>
+        <a class="btn btn-primary" href="{% url 'agregar' %}">+ Agregar producto</a>
+    </div>
 
-    <ul class="list-group">
+    {% if consulta %}
+        <p class="text-secondary">Resultados para <strong>“{{ consulta }}”</strong>.</p>
+    {% endif %}
+
+    <div class="card shadow-sm border-0">
+        <div class="list-group list-group-flush">
     {% for tarea in tareas %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            {{ tarea }}
-            <span>
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'editar' tarea.id %}">Editar</a>
-                <a class="btn btn-sm btn-outline-danger" href="{% url 'eliminar' tarea.id %}">Eliminar</a>
-            </span>
-        </li>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+                <span class="fw-semibold">{{ tarea }}</span>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'editar' tarea.id %}">Editar</a>
+                    <a class="btn btn-sm btn-outline-danger" href="{% url 'eliminar' tarea.id %}">Eliminar</a>
+                </div>
+            </div>
+    {% empty %}
+            <div class="list-group-item text-center text-secondary py-5">
+                {% if consulta %}
+                    No encontramos productos con ese nombre.
+                {% else %}
+                    Aún no hay productos. Agrega el primero.
+                {% endif %}
+            </div>
     {% endfor %}
-
-    </ul>
+        </div>
+    </div>
 
 {% endblock %}

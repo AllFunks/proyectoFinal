@@ -5,7 +5,11 @@ from .forms import TareaForm
 
 def home(request):
     tareas = Tarea.objects.all()
-    context = {'tareas':tareas}
+    consulta = request.GET.get('q', '').strip()
+    if consulta:
+        tareas = tareas.filter(tarea__icontains=consulta)
+
+    context = {'tareas': tareas, 'consulta': consulta}
     return render(request, 'todo/home.html', context)
 
 def agregar(request):
