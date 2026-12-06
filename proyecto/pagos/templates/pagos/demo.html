@@ -1,0 +1,27 @@
+{% extends "todo/layout.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="alert alert-warning small">
+      Página de <strong>prueba</strong>: crea un pedido de ejemplo para probar Mercado Pago
+      mientras armamos la cesta. Se desactiva sola en producción.
+    </div>
+    <div class="card border-0 p-4">
+      <h1 class="h3 mb-1">Probar el pago</h1>
+      <p class="text-secondary">Cartera de piel Citadino (prueba) · $850.00 MXN</p>
+      {% include "pagos/_mensajes.html" %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% for campo in form %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            {{ campo }}
+            {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        <button class="btn btn-primary w-100" type="submit">Continuar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
