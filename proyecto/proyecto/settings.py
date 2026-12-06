@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -38,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'todo',
+    'pagos',
 ]
 
 MIDDLEWARE = [
@@ -103,9 +105,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-mx'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'America/Mexico_City'
 
 USE_I18N = True
 
@@ -127,3 +129,20 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
+# Mercado Pago (Checkout Pro)
+# Guía paso a paso: docs/pagos-mercadopago.md
+# Las llaves NUNCA se escriben aquí: se leen de variables de entorno.
+MERCADOPAGO_ACCESS_TOKEN = os.environ.get('MERCADOPAGO_ACCESS_TOKEN', '')
+MERCADOPAGO_PUBLIC_KEY = os.environ.get('MERCADOPAGO_PUBLIC_KEY', '')
+# True mientras usas credenciales de prueba. Activa la página /pagos/prueba/.
+MERCADOPAGO_MODO_PRUEBA = os.environ.get('MERCADOPAGO_MODO_PRUEBA', 'True') == 'True'
+# Máximo de mensualidades que se ofrecen con tarjeta de crédito.
+MERCADOPAGO_MAX_MENSUALIDADES = int(os.environ.get('MERCADOPAGO_MAX_MENSUALIDADES', '12'))
+# Tipos de pago a ocultar, separados por coma. Ej.: "ticket" quita efectivo/OXXO.
+MERCADOPAGO_EXCLUIR_TIPOS = [
+    t.strip() for t in os.environ.get('MERCADOPAGO_EXCLUIR_TIPOS', '').split(',') if t.strip()
+]
+# Dirección pública del sitio, para que Mercado Pago sepa a dónde regresar al cliente.
+SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')
