@@ -1,5 +1,3 @@
-import io
-
 from django import forms
 from django.contrib import admin, messages
 from django.http import HttpResponse
@@ -9,7 +7,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from . import inventario
-from .importar import exportar_csv, importar_csv
+from .importar import exportar_excel, importar_csv
 from .models import Categoria, MovimientoInventario, Producto
 
 
@@ -32,8 +30,8 @@ class MovimientoInline(admin.TabularInline):
 
 class ImportarForm(forms.Form):
     archivo = forms.FileField(
-        label="Archivo CSV",
-        help_text="En Excel: Archivo › Guardar como › «CSV UTF-8». En Google Sheets: Archivo › Descargar › CSV.",
+        label="Archivo de Excel (.xlsx) o CSV",
+        help_text="Sube tu Excel tal cual (se lee la primera hoja). Desde Google Sheets: Archivo › Descargar › Excel o CSV.",
     )
 
 
@@ -126,16 +124,16 @@ class ProductoAdmin(admin.ModelAdmin):
             **self.admin_site.each_context(request),
             "opts": self.model._meta,
             "form": form,
-            "title": "Importar inventario desde Excel (CSV)",
+            "title": "Importar inventario desde Excel",
         }
         return render(request, "admin/tienda/producto/importar.html", contexto)
 
     def exportar(self, request):
-        salida = io.StringIO()
-        salida.write("﻿")  # para que Excel respete los acentos
-        exportar_csv(salida)
-        respuesta = HttpResponse(salida.getvalue(), content_type="text/csv; charset=utf-8")
-        nombre = f"inventario-citadino-{timezone.localdate():%Y-%m-%d}.csv"
+        respuesta = HttpResponse(
+            exportar_excel(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        nombre = f"inventario-citadino-{timezone.localdate():%Y-%m-%d}.xlsx"
         respuesta["Content-Disposition"] = f'attachment; filename="{nombre}"'
         return respuesta
 

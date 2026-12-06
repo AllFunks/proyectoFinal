@@ -1,4 +1,6 @@
-"""Carga o actualiza el inventario desde un CSV exportado de Excel/Google Sheets.
+"""Carga o actualiza el inventario desde Excel (.xlsx) o un CSV (Google Sheets).
+
+Del archivo de Excel se lee la primera hoja.
 
 Columnas (la primera fila son los títulos, en cualquier orden):
 
@@ -55,8 +57,39 @@ def piezas_apartadas(producto):
     return total or 0
 
 
+def _normalizar(titulos):
+    return [ALIAS.get(str(c or "").strip().lower(), str(c or "").strip().lower()) for c in titulos]
+
+
+def _texto(valor):
+    """Convierte una celda de Excel a texto (7.0 -> "7")."""
+    if valor is None:
+        return ""
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return str(valor)
+
+
+def _leer_excel(datos):
+    from openpyxl import load_workbook
+
+    libro = load_workbook(io.BytesIO(datos), read_only=True, data_only=True)
+    filas = libro.worksheets[0].iter_rows(values_only=True)
+    titulos = _normalizar(next(filas, []))
+    registros = [
+        {t: _texto(v) for t, v in zip(titulos, fila) if t}
+        for fila in filas
+        if any(v not in (None, "") for v in fila)
+    ]
+    libro.close()
+    return titulos, registros
+
+
 def _leer(archivo):
+    """Devuelve (titulos, filas) del archivo, sea Excel o CSV."""
     datos = archivo.read()
+    if isinstance(datos, bytes) and datos[:2] == b"PK":
+        return _leer_excel(datos)  # los .xlsx son un zip: empiezan con "PK"
     if isinstance(datos, bytes):
         # utf-8-sig quita la marca invisible que agrega Excel; si no es UTF-8,
         # probamos con la codificación clásica de Excel en Windows.
@@ -70,8 +103,8 @@ def _leer(archivo):
     except csv.Error:
         dialecto = csv.excel
     lector = csv.DictReader(io.StringIO(datos), dialect=dialecto)
-    lector.fieldnames = [ALIAS.get((c or "").strip().lower(), (c or "").strip().lower()) for c in lector.fieldnames or []]
-    return lector
+    lector.fieldnames = _normalizar(lector.fieldnames or [])
+    return lector.fieldnames, list(lector)
 
 
 def _decimal(valor):
@@ -80,14 +113,18 @@ def _decimal(valor):
 
 
 def importar_csv(archivo, usuario=None):
-    lector = _leer(archivo)
     resultado = Resultado()
-    if "sku" not in (lector.fieldnames or []):
+    try:
+        titulos, filas = _leer(archivo)
+    except Exception:  # archivo dañado o que no es Excel/CSV
+        resultado.errores.append("No pudimos leer el archivo. Súbelo como Excel (.xlsx) o CSV.")
+        return resultado
+    if "sku" not in titulos:
         resultado.errores.append("Falta la columna «sku» (la clave de cada producto).")
         return resultado
 
     with transaction.atomic():
-        for num, fila in enumerate(lector, start=2):
+        for num, fila in enumerate(filas, start=2):
             fila = {k: (v or "").strip() for k, v in fila.items() if k}
             sku = fila.get("sku")
             if not sku:
@@ -142,12 +179,32 @@ def importar_csv(archivo, usuario=None):
     return resultado
 
 
-def exportar_csv(salida):
-    """Escribe el inventario actual en el mismo formato para abrirlo en Excel."""
-    escritor = csv.writer(salida)
-    escritor.writerow(["sku", "nombre", "precio", "existencias", "categoria", "descripcion"])
+COLUMNAS = ["sku", "nombre", "precio", "existencias", "categoria", "descripcion"]
+
+
+def exportar_excel():
+    """Devuelve el inventario actual como archivo de Excel (bytes).
+
+    Sirve también como plantilla: lo cambias y lo vuelves a subir.
+    """
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = "Inventario"
+    hoja.append(COLUMNAS)
+    for celda in hoja[1]:
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="08122B")
     for p in Producto.objects.select_related("categoria").order_by("sku"):
-        escritor.writerow([
-            p.sku, p.nombre, p.precio, p.stock + piezas_apartadas(p),
+        hoja.append([
+            p.sku, p.nombre, float(p.precio), p.stock + piezas_apartadas(p),
             p.categoria.nombre if p.categoria else "", p.descripcion,
         ])
+    for col, ancho in zip("ABCDEF", (14, 34, 12, 13, 18, 50)):
+        hoja.column_dimensions[col].width = ancho
+    hoja.freeze_panes = "A2"
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()

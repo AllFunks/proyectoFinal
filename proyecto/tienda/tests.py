@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from openpyxl import load_workbook
 
 from . import inventario
 from .importar import importar_csv
@@ -119,7 +120,31 @@ class AdminTests(TestCase):
         r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
         self.assertRedirects(r, reverse("admin:tienda_producto_changelist"))
         r = self.client.get(reverse("admin:tienda_producto_exportar"))
-        self.assertIn("A,Bolsa,100.00,2", r.content.decode("utf-8-sig"))
+        hoja = load_workbook(io.BytesIO(r.content)).active
+        self.assertEqual([c.value for c in hoja[2]][:4], ["A", "Bolsa", 100, 2])
+
+    def test_ida_y_vuelta_con_excel(self):
+        """Descarga el Excel, cambia existencias y lo vuelve a subir."""
+        producto(stock=3, sku="CAR-01")
+        r = self.client.get(reverse("admin:tienda_producto_exportar"))
+        libro = load_workbook(io.BytesIO(r.content))
+        hoja = libro.active
+        hoja["D2"] = 9
+        hoja.append(["CIN-02", "Cinturón", 1250, 4, "Cinturones", ""])
+        archivo = io.BytesIO()
+        libro.save(archivo)
+        archivo.seek(0)
+        archivo.name = "inventario.xlsx"
+        r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
+        self.assertRedirects(r, reverse("admin:tienda_producto_changelist"))
+        self.assertEqual(Producto.objects.get(sku="CAR-01").stock, 9)
+        self.assertEqual(Producto.objects.get(sku="CIN-02").stock, 4)
+
+    def test_archivo_que_no_es_excel(self):
+        archivo = io.BytesIO(b"PK\x03\x04basura")
+        archivo.name = "roto.xlsx"
+        r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
+        self.assertContains(r, "No pudimos leer el archivo")
 
 
 class CatalogoTests(TestCase):

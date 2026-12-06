@@ -7,7 +7,7 @@
 {% endblock %}
 {% block content %}
 <div style="max-width: 46rem">
-  <p>Sube tu inventario. La primera fila deben ser los títulos de las columnas:</p>
+  <p>Sube tu Excel (.xlsx) o un CSV. En la primera hoja, la primera fila deben ser los títulos de las columnas:</p>
   <pre>sku, nombre, precio, existencias, categoria, descripcion</pre>
   <ul>
     <li><b>sku</b> (la clave de cada producto) es obligatoria.</li>
@@ -16,7 +16,7 @@
     <li><b>existencias</b> = piezas que tienes sin vender. Las que están apartadas en pedidos sin pagar se descuentan solas.</li>
     <li>Si una fila tiene error, no se aplica nada y te decimos cuál corregir.</li>
   </ul>
-  <p>Tip: primero da clic en «Descargar inventario (CSV)», ábrelo en Excel, cámbialo y súbelo de nuevo.</p>
+  <p>Tip: primero da clic en «Descargar inventario (Excel)», cámbialo y súbelo de nuevo. Si aún no tienes productos, ese archivo sale vacío con los títulos: úsalo como plantilla.</p>
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
     {{ form.as_p }}
