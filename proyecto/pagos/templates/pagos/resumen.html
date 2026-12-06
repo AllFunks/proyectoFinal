@@ -17,6 +17,11 @@
           <span>Total</span><span>${{ pedido.total|floatformat:2 }} MXN</span>
         </li>
       </ul>
+      {% if pedido.conflicto_stock %}
+        <div class="alert alert-warning">Recibimos tu pago, pero la última pieza se vendió antes. Te contactaremos a {{ pedido.email }} para resolverlo.</div>
+      {% elif pedido.stock_reservado and pedido.reserva_vence and pedido.estado != "pagado" %}
+        <p class="small text-secondary">Tus piezas están apartadas hasta las {{ pedido.reserva_vence|time:"H:i" }}.</p>
+      {% endif %}
       {% if pedido.estado == "pagado" %}
         <div class="alert alert-success">Este pedido ya está pagado. ¡Gracias!</div>
       {% else %}

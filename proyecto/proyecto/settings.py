@@ -39,6 +39,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'todo',
+    'tienda',
+    'cesta',
     'pagos',
 ]
 
@@ -64,6 +66,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'cesta.context_processors.cesta',
             ],
         },
     },
@@ -119,6 +122,20 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Fotos de productos que subes desde el admin.
+# En PythonAnywhere agrega en la pestaña Web: URL /media/ -> carpeta proyecto/media
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Inventario
+# Minutos que se apartan las piezas mientras el cliente paga con tarjeta.
+TIENDA_RESERVA_MINUTOS = int(os.environ.get('TIENDA_RESERVA_MINUTOS', '30'))
+# Horas que se apartan si genera ficha de OXXO o SPEI (pago en efectivo/transferencia).
+TIENDA_RESERVA_EFECTIVO_HORAS = int(os.environ.get('TIENDA_RESERVA_EFECTIVO_HORAS', '72'))
+# A partir de cuántas piezas se muestra «¡Quedan pocas!».
+TIENDA_AVISO_POCAS_PIEZAS = int(os.environ.get('TIENDA_AVISO_POCAS_PIEZAS', '3'))
 
 
 # Email

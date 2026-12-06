@@ -1,0 +1,49 @@
+{% extends "todo/layout.html" %}
+{% block content %}
+<style>
+  .stock-ok { background: #e7efe6; color: #2f5a2c; font-weight: 600; }
+  .stock-pocas { background: #fbeed3; color: #8a5a00; font-weight: 600; }
+  .producto-card { transition: transform .2s ease, box-shadow .2s ease; }
+  .producto-card:hover { transform: translateY(-3px); }
+  .producto-foto { aspect-ratio: 4 / 5; object-fit: cover; background: #ece6da; border-radius: 1rem 1rem 0 0; }
+  .agotado .producto-foto { filter: grayscale(.8); opacity: .7; }
+</style>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="mb-1">Tienda</h1>
+    <p class="text-secondary mb-0">Piel artesanal, 100% mexicana.</p>
+  </div>
+  <form class="d-flex flex-wrap gap-2" method="get">
+    <input class="form-control" type="search" name="q" value="{{ consulta }}" placeholder="Buscar" aria-label="Buscar">
+    <select class="form-select w-auto" name="categoria" aria-label="Categoría">
+      <option value="">Todas</option>
+      {% for c in categorias %}<option value="{{ c.slug }}" {% if c.slug == categoria_actual %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}
+    </select>
+    <div class="form-check align-self-center">
+      <input class="form-check-input" type="checkbox" name="disponibles" value="1" id="disp" {% if request.GET.disponibles %}checked{% endif %}>
+      <label class="form-check-label small" for="disp">Solo disponibles</label>
+    </div>
+    <button class="btn btn-primary" type="submit">Filtrar</button>
+  </form>
+</div>
+{% include "pagos/_mensajes.html" %}
+<div class="row g-4">
+  {% for p in productos %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="card border-0 h-100 producto-card {% if p.agotado %}agotado{% endif %}">
+        <a href="{{ p.get_absolute_url }}">
+          {% if p.imagen %}<img class="w-100 producto-foto" src="{{ p.imagen.url }}" alt="{{ p.nombre }}">
+          {% else %}<div class="w-100 producto-foto"></div>{% endif %}
+        </a>
+        <div class="card-body d-flex flex-column">
+          <a class="stretched-link text-decoration-none text-reset fw-semibold" href="{{ p.get_absolute_url }}">{{ p.nombre }}</a>
+          <div class="mt-1 mb-2">${{ p.precio|floatformat:2 }} MXN</div>
+          <div class="mt-auto">{% include "tienda/_stock.html" with p=p %}</div>
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <p class="text-secondary">No encontramos productos.</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{# Etiqueta de existencias. Uso: {% include "tienda/_stock.html" with p=producto %} #}
+{% if p.agotado %}
+  <span class="badge rounded-pill text-bg-secondary">Agotado</span>
+{% elif p.pocas_piezas %}
+  <span class="badge rounded-pill stock-pocas">¡Últimas {{ p.stock }} pieza{{ p.stock|pluralize }}!</span>
+{% else %}
+  <span class="badge rounded-pill stock-ok">{{ p.stock }} disponibles</span>
+{% endif %}

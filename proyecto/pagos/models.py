@@ -35,11 +35,22 @@ class Pedido(models.Model):
     mp_status_detail = models.CharField(max_length=80, blank=True)
     mp_metodo = models.CharField("método de pago", max_length=40, blank=True)
 
+    # Inventario: las piezas del pedido se apartan al crearlo y regresan
+    # solas si no se paga a tiempo (ver pagos/stock.py).
+    stock_reservado = models.BooleanField("piezas apartadas", default=False)
+    reserva_vence = models.DateTimeField("apartado hasta", null=True, blank=True)
+    conflicto_stock = models.BooleanField(
+        "pagado sin piezas",
+        default=False,
+        help_text="Se pagó cuando ya no había piezas: revisa el pedido y contacta al cliente.",
+    )
+
     creado = models.DateTimeField(auto_now_add=True)
     actualizado = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["-creado"]
+        indexes = [models.Index(fields=["stock_reservado", "reserva_vence"])]
 
     def __str__(self):
         return f"Pedido {self.referencia.hex[:8]} · {self.nombre}"
@@ -51,6 +62,13 @@ class Pedido(models.Model):
 
 class PedidoItem(models.Model):
     pedido = models.ForeignKey(Pedido, related_name="items", on_delete=models.CASCADE)
+    producto = models.ForeignKey(
+        "tienda.Producto",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="pedido_items",
+    )
     titulo = models.CharField(max_length=200)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
     cantidad = models.PositiveIntegerField(default=1)

@@ -4,11 +4,14 @@ Las vistas no llaman al SDK directamente: usan estas funciones. Así, si un día
 cambias de pasarela o de tipo de checkout, solo tocas este archivo.
 """
 import uuid
+from datetime import timedelta
 
 import mercadopago
 from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
 
+from . import stock
 from .models import Pedido
 
 # Traducción de los estados de Mercado Pago a los estados del pedido.
@@ -40,6 +43,11 @@ def _sdk():
 
 def _url_absoluta(nombre_url, **kwargs):
     return settings.SITE_URL.rstrip("/") + reverse(nombre_url, kwargs=kwargs)
+
+
+def _fecha_mp(fecha):
+    """Formato de fecha que pide Mercado Pago: 2026-12-06T18:30:00.000-06:00"""
+    return timezone.localtime(fecha).isoformat(timespec="milliseconds")
 
 
 def crear_preferencia(pedido):
@@ -79,6 +87,16 @@ def crear_preferencia(pedido):
             ],
         },
     }
+
+    # Que no se pueda pagar con un apartado vencido: el link de pago caduca
+    # junto con el apartado y la ficha de OXXO/SPEI dura lo mismo que le
+    # guardamos las piezas.
+    if pedido.reserva_vence:
+        datos["expires"] = True
+        datos["expiration_date_to"] = _fecha_mp(pedido.reserva_vence)
+        datos["date_of_expiration"] = _fecha_mp(
+            timezone.now() + timedelta(hours=settings.TIENDA_RESERVA_EFECTIVO_HORAS)
+        )
 
     # Mercado Pago solo regresa solo al cliente (auto_return) y solo puede
     # avisarnos (notification_url) si el sitio está en internet con https.
@@ -134,4 +152,4 @@ def sincronizar_pago(payment_id):
     pedido.mp_metodo = pago.get("payment_type_id", "") or ""
     pedido.estado = nuevo_estado
     pedido.save()
-    return pedido
+    return stock.al_cambiar_pago(pedido)

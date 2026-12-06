@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a> ›
+  <a href="{% url 'admin:tienda_producto_changelist' %}">Productos</a> › Importar
+</div>
+{% endblock %}
+{% block content %}
+<div style="max-width: 46rem">
+  <p>Sube tu inventario. La primera fila deben ser los títulos de las columnas:</p>
+  <pre>sku, nombre, precio, existencias, categoria, descripcion</pre>
+  <ul>
+    <li><b>sku</b> (la clave de cada producto) es obligatoria.</li>
+    <li>Para productos nuevos también se necesitan <b>nombre</b> y <b>precio</b>.</li>
+    <li>Para actualizar existencias basta con <b>sku</b> y <b>existencias</b>.</li>
+    <li><b>existencias</b> = piezas que tienes sin vender. Las que están apartadas en pedidos sin pagar se descuentan solas.</li>
+    <li>Si una fila tiene error, no se aplica nada y te decimos cuál corregir.</li>
+  </ul>
+  <p>Tip: primero da clic en «Descargar inventario (CSV)», ábrelo en Excel, cámbialo y súbelo de nuevo.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="submit" class="default" value="Importar">
+  </form>
+</div>
+{% endblock %}
