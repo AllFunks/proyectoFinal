@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from tienda.models import Producto
+from tienda.models import Producto, Variante
 
 from . import stock
 from .models import Pedido, PedidoItem
@@ -16,10 +16,11 @@ from .tests import respuesta_pago
 @override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token", SITE_URL="https://citadino.example")
 class StockPagosTests(TestCase):
     def setUp(self):
-        self.p = Producto.objects.create(sku="CAR-01", nombre="Cartera", precio=Decimal("850"), stock=3)
+        producto = Producto.objects.create(clave="BI-103 AL", nombre="Billetera", precio=Decimal("850"))
+        self.p = Variante.objects.create(producto=producto, nombre="Negro", stock=3)
         self.pedido = Pedido.objects.create(nombre="Ana", email="ana@example.com")
         PedidoItem.objects.create(
-            pedido=self.pedido, producto=self.p, titulo="Cartera", precio_unitario=Decimal("850"), cantidad=2
+            pedido=self.pedido, variante=self.p, titulo="Cartera", precio_unitario=Decimal("850"), cantidad=2
         )
         stock.reservar(self.pedido, minutos=30)
 
@@ -78,7 +79,7 @@ class StockPagosTests(TestCase):
     def test_paga_tarde_y_ya_no_hay(self, SDK):
         self.vencer()
         stock.liberar_vencidas()
-        Producto.objects.filter(pk=self.p.pk).update(stock=1)  # se vendieron 2
+        Variante.objects.filter(pk=self.p.pk).update(stock=1)  # se vendieron 2
         self.webhook(SDK, "approved")
         self.assertTrue(self.pedido.conflicto_stock)
         self.assertEqual(self.stock_actual(), 1)
@@ -100,7 +101,7 @@ class StockPagosTests(TestCase):
     def test_pagar_sin_stock_no_va_a_mercado_pago(self):
         self.vencer()
         stock.liberar_vencidas()
-        Producto.objects.filter(pk=self.p.pk).update(stock=1)
+        Variante.objects.filter(pk=self.p.pk).update(stock=1)
         r = self.client.post(reverse("pagos:pagar", args=[self.pedido.referencia]))
         self.assertRedirects(r, reverse("pagos:resumen", args=[self.pedido.referencia]))
         self.assertEqual(self.stock_actual(), 1)

@@ -16,10 +16,11 @@
           {% if l.producto.imagen %}<img class="cesta-foto" src="{{ l.producto.imagen.url }}" alt="">{% else %}<div class="cesta-foto"></div>{% endif %}
           <div class="flex-grow-1">
             <a class="fw-semibold text-reset text-decoration-none" href="{{ l.producto.get_absolute_url }}">{{ l.producto.nombre }}</a>
+            {% if l.variante.nombre != "Único" %}<div class="small">{{ l.variante.nombre }}</div>{% endif %}
             <div class="small text-secondary">${{ l.producto.precio|floatformat:2 }} c/u</div>
-            {% if l.en_maximo %}<div class="small text-warning-emphasis">Máximo disponible ({{ l.producto.stock }})</div>{% endif %}
+            {% if l.en_maximo %}<div class="small text-warning-emphasis">Máximo disponible ({{ l.variante.stock }})</div>{% endif %}
           </div>
-          <form method="post" action="{% url 'cesta:actualizar' l.producto.pk %}" class="cesta-qty d-flex align-items-center">
+          <form method="post" action="{% url 'cesta:actualizar' l.variante.pk %}" class="cesta-qty d-flex align-items-center">
             {% csrf_token %}
             <button class="btn btn-outline-primary btn-sm" name="accion" value="restar" aria-label="Quitar una pieza">−</button>
             <span class="num">{{ l.cantidad }}</span>
@@ -27,7 +28,7 @@
           </form>
           <div class="text-end" style="min-width: 6.5rem">
             <div class="fw-semibold">${{ l.subtotal|floatformat:2 }}</div>
-            <form method="post" action="{% url 'cesta:actualizar' l.producto.pk %}">
+            <form method="post" action="{% url 'cesta:actualizar' l.variante.pk %}">
               {% csrf_token %}
               <button class="btn btn-link btn-sm text-danger p-0" name="accion" value="eliminar">Eliminar</button>
             </form>

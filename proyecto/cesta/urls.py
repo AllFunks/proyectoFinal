@@ -6,7 +6,7 @@ app_name = "cesta"
 
 urlpatterns = [
     path("", views.ver, name="ver"),
-    path("agregar/<int:producto_id>/", views.agregar, name="agregar"),
-    path("actualizar/<int:producto_id>/", views.actualizar, name="actualizar"),
+    path("agregar/", views.agregar, name="agregar"),
+    path("actualizar/<int:variante_id>/", views.actualizar, name="actualizar"),
     path("confirmar/", views.confirmar, name="confirmar"),
 ]

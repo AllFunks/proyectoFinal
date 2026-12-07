@@ -1,17 +1,18 @@
-"""Carga o actualiza el inventario desde Excel (.xlsx) o un CSV (Google Sheets).
+"""Carga inicial e inventario físico mensual desde Excel (.xlsx) o CSV.
 
-Del archivo de Excel se lee la primera hoja.
+Un solo formato, una fila por cada color o talla (se lee la primera hoja):
 
-Columnas (la primera fila son los títulos, en cualquier orden):
+    clave | nombre | color | precio | existencias | categoria | descripcion
 
-    sku, nombre, precio, existencias, categoria, descripcion
+- ``clave`` (el modelo, ej. «BI-103 AL») es obligatoria.
+- ``color`` puede ser color o talla. Vacío = «Único».
+- Para modelos NUEVOS hace falta ``precio`` (si no hay ``nombre`` se usa la clave).
+- ``existencias`` = las piezas que contaste físicamente. Las piezas apartadas
+  en pedidos que todavía no se pagan siguen en tu anaquel, así que se
+  descuentan solas para no venderlas dos veces.
 
-- ``sku`` es obligatoria: es lo que liga cada fila con un producto.
-- Para productos NUEVOS también hacen falta ``nombre`` y ``precio``.
-- Para productos que ya existen puedes mandar solo ``sku`` y ``existencias``.
-- ``existencias`` son las piezas que tienes físicamente sin vender. Si hay
-  piezas apartadas en pedidos que todavía no se pagan, se descuentan solas
-  para no venderlas dos veces.
+Primero se ANALIZA el archivo (sin tocar nada) para mostrarte las
+diferencias; solo cuando confirmas se APLICA.
 """
 
 import csv
@@ -23,39 +24,83 @@ from django.db import transaction
 from django.db.models import Sum
 
 from . import inventario
-from .models import Categoria, MovimientoInventario, Producto
+from .models import Categoria, MovimientoInventario, Producto, Variante
+
+COLUMNAS = ["clave", "nombre", "color", "precio", "existencias", "categoria", "descripcion"]
 
 ALIAS = {
-    "sku": "sku", "clave": "sku", "codigo": "sku", "código": "sku",
+    "clave": "clave", "modelo": "clave", "sku": "clave", "codigo": "clave", "código": "clave",
     "nombre": "nombre", "producto": "nombre",
-    "precio": "precio",
-    "existencias": "existencias", "stock": "existencias", "piezas": "existencias", "cantidad": "existencias",
+    "color": "color", "talla": "color", "color / talla": "color", "variante": "color",
+    "precio": "precio", "p.vta": "precio", "precio de venta": "precio",
+    "existencias": "existencias", "existencia": "existencias", "stock": "existencias",
+    "piezas": "existencias", "cantidad": "existencias", "contado": "existencias",
     "categoria": "categoria", "categoría": "categoria",
     "descripcion": "descripcion", "descripción": "descripcion",
 }
 
 
+class ArchivoInvalido(Exception):
+    pass
+
+
 @dataclass
-class Resultado:
-    creados: int = 0
-    actualizados: int = 0
+class Cambio:
+    fila: int
+    clave: str
+    color: str
+    producto_nuevo: bool = False
+    variante_nueva: bool = False
+    antes: int = 0  # piezas disponibles hoy en la tienda
+    contadas: int | None = None  # lo que dice el archivo
+    apartadas: int = 0
+    precio_antes: Decimal | None = None
+    precio_nuevo: Decimal | None = None
+
+    @property
+    def despues(self):
+        if self.contadas is None:
+            return self.antes
+        return max(self.contadas - self.apartadas, 0)
+
+    @property
+    def diferencia(self):
+        return self.despues - self.antes
+
+
+@dataclass
+class Plan:
+    cambios: list = field(default_factory=list)
     errores: list = field(default_factory=list)
 
     @property
     def ok(self):
         return not self.errores
 
+    @property
+    def productos_nuevos(self):
+        return len({c.clave for c in self.cambios if c.producto_nuevo})
 
-def piezas_apartadas(producto):
-    """Piezas de este producto apartadas en pedidos aún sin pagar."""
+    @property
+    def con_diferencia(self):
+        return [c for c in self.cambios if c.diferencia or c.variante_nueva or c.precio_nuevo is not None]
+
+
+def piezas_apartadas(variante):
+    """Piezas de esta variante apartadas en pedidos aún sin pagar."""
     from pagos.models import Pedido, PedidoItem
 
-    total = PedidoItem.objects.filter(
-        producto=producto,
-        pedido__stock_reservado=True,
-    ).exclude(pedido__estado=Pedido.Estado.PAGADO).aggregate(t=Sum("cantidad"))["t"]
+    if variante is None or variante.pk is None:
+        return 0
+    total = (
+        PedidoItem.objects.filter(variante=variante, pedido__stock_reservado=True)
+        .exclude(pedido__estado=Pedido.Estado.PAGADO)
+        .aggregate(t=Sum("cantidad"))["t"]
+    )
     return total or 0
 
+
+# ---------------------------------------------------------------- lectura
 
 def _normalizar(titulos):
     return [ALIAS.get(str(c or "").strip().lower(), str(c or "").strip().lower()) for c in titulos]
@@ -67,7 +112,7 @@ def _texto(valor):
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
-    return str(valor)
+    return str(valor).strip()
 
 
 def _leer_excel(datos):
@@ -85,108 +130,136 @@ def _leer_excel(datos):
     return titulos, registros
 
 
-def _leer(archivo):
-    """Devuelve (titulos, filas) del archivo, sea Excel o CSV."""
-    datos = archivo.read()
-    if isinstance(datos, bytes) and datos[:2] == b"PK":
-        return _leer_excel(datos)  # los .xlsx son un zip: empiezan con "PK"
-    if isinstance(datos, bytes):
-        # utf-8-sig quita la marca invisible que agrega Excel; si no es UTF-8,
-        # probamos con la codificación clásica de Excel en Windows.
+def leer(datos):
+    """Devuelve (titulos, filas) de un archivo Excel o CSV (bytes)."""
+    try:
+        if datos[:2] == b"PK":  # los .xlsx son un zip: empiezan con "PK"
+            return _leer_excel(datos)
         try:
-            datos = datos.decode("utf-8-sig")
+            texto = datos.decode("utf-8-sig")
         except UnicodeDecodeError:
-            datos = datos.decode("cp1252")
-    muestra = datos[:2048]
+            texto = datos.decode("cp1252")
+        try:
+            dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=",;\t")
+        except csv.Error:
+            dialecto = csv.excel
+        lector = csv.DictReader(io.StringIO(texto), dialect=dialecto)
+        lector.fieldnames = _normalizar(lector.fieldnames or [])
+        return lector.fieldnames, [{k: (v or "").strip() for k, v in f.items() if k} for f in lector]
+    except Exception as error:  # archivo dañado o que no es Excel/CSV
+        raise ArchivoInvalido("No pudimos leer el archivo. Súbelo como Excel (.xlsx) o CSV.") from error
+
+
+def _numero(valor):
+    return Decimal((valor or "").replace("$", "").replace(",", "").strip())
+
+
+def _color(valor):
+    return (valor or "").strip().capitalize() or "Único"
+
+
+# --------------------------------------------------------------- análisis
+
+def analizar(datos):
+    """Revisa el archivo y calcula qué cambiaría, SIN guardar nada."""
+    plan = Plan()
     try:
-        dialecto = csv.Sniffer().sniff(muestra, delimiters=",;\t")
-    except csv.Error:
-        dialecto = csv.excel
-    lector = csv.DictReader(io.StringIO(datos), dialect=dialecto)
-    lector.fieldnames = _normalizar(lector.fieldnames or [])
-    return lector.fieldnames, list(lector)
+        titulos, filas = leer(datos)
+    except ArchivoInvalido as error:
+        plan.errores.append(str(error))
+        return plan, []
+    if "clave" not in titulos:
+        plan.errores.append("Falta la columna «clave» (el modelo de cada producto).")
+        return plan, []
+
+    vistos = set()
+    con_precio = {f["clave"] for f in filas if f.get("clave") and f.get("precio")}
+    for num, fila in enumerate(filas, start=2):
+        clave = fila.get("clave", "")
+        if not clave:
+            continue
+        color = _color(fila.get("color"))
+        if (clave, color.lower()) in vistos:
+            plan.errores.append(f"Fila {num}: «{clave} · {color}» viene repetido.")
+            continue
+        vistos.add((clave, color.lower()))
+        try:
+            contadas = int(_numero(fila["existencias"])) if fila.get("existencias") else None
+            if contadas is not None and contadas < 0:
+                raise ValueError
+            precio = _numero(fila["precio"]) if fila.get("precio") else None
+        except (InvalidOperation, ValueError):
+            plan.errores.append(f"Fila {num} ({clave}): precio o existencias no son números válidos.")
+            continue
+
+        producto = Producto.objects.filter(clave=clave).first()
+        variante = producto.variantes.filter(nombre__iexact=color).first() if producto else None
+        if producto is None and clave not in con_precio:
+            plan.errores.append(f"Fila {num} ({clave}): modelo nuevo sin precio.")
+            continue
+
+        cambio = Cambio(
+            fila=num, clave=clave, color=color,
+            producto_nuevo=producto is None,
+            variante_nueva=variante is None,
+            antes=variante.stock if variante else 0,
+            contadas=contadas,
+            apartadas=piezas_apartadas(variante),
+        )
+        if producto and precio is not None and precio != producto.precio:
+            cambio.precio_antes, cambio.precio_nuevo = producto.precio, precio
+        plan.cambios.append(cambio)
+    return plan, filas
 
 
-def _decimal(valor):
-    limpio = (valor or "").replace("$", "").replace(",", "").strip()
-    return Decimal(limpio)
+@transaction.atomic
+def aplicar(datos, usuario=None):
+    """Aplica el archivo. Todo o nada: si hay un error no se guarda ninguna fila."""
+    plan, filas = analizar(datos)
+    if not plan.ok:
+        return plan
+
+    por_clave = {}
+    for fila in filas:
+        if fila.get("clave"):
+            por_clave.setdefault(fila["clave"], []).append(fila)
+
+    def primero(grupo, columna):
+        return next((f[columna] for f in grupo if f.get(columna)), None)
+
+    for clave, grupo in por_clave.items():
+        producto = Producto.objects.filter(clave=clave).first() or Producto(clave=clave)
+        producto.nombre = primero(grupo, "nombre") or producto.nombre or clave
+        if primero(grupo, "precio"):
+            producto.precio = _numero(primero(grupo, "precio"))
+        if primero(grupo, "descripcion"):
+            producto.descripcion = primero(grupo, "descripcion")
+        if primero(grupo, "categoria"):
+            producto.categoria, _ = Categoria.objects.get_or_create(nombre=primero(grupo, "categoria"))
+        producto.save()
+
+    for cambio in plan.cambios:
+        producto = Producto.objects.get(clave=cambio.clave)
+        variante = producto.variantes.filter(nombre__iexact=cambio.color).first()
+        creada = variante is None
+        if creada:
+            variante = Variante.objects.create(producto=producto, nombre=cambio.color, stock=0)
+        if cambio.contadas is None:
+            continue
+        disponibles = max(cambio.contadas - piezas_apartadas(variante), 0)
+        tipo = MovimientoInventario.Tipo.IMPORTACION if creada else MovimientoInventario.Tipo.CONTEO
+        inventario.fijar(
+            variante, disponibles, tipo=tipo,
+            nota=f"Inventario físico: {cambio.contadas} piezas", usuario=usuario,
+        )
+    return plan
 
 
-def importar_csv(archivo, usuario=None):
-    resultado = Resultado()
-    try:
-        titulos, filas = _leer(archivo)
-    except Exception:  # archivo dañado o que no es Excel/CSV
-        resultado.errores.append("No pudimos leer el archivo. Súbelo como Excel (.xlsx) o CSV.")
-        return resultado
-    if "sku" not in titulos:
-        resultado.errores.append("Falta la columna «sku» (la clave de cada producto).")
-        return resultado
-
-    with transaction.atomic():
-        for num, fila in enumerate(filas, start=2):
-            fila = {k: (v or "").strip() for k, v in fila.items() if k}
-            sku = fila.get("sku")
-            if not sku:
-                continue
-            try:
-                existencias = None
-                if fila.get("existencias"):
-                    existencias = int(Decimal(fila["existencias"]))
-                    if existencias < 0:
-                        raise ValueError
-                precio = _decimal(fila["precio"]) if fila.get("precio") else None
-            except (InvalidOperation, ValueError):
-                resultado.errores.append(f"Fila {num} ({sku}): precio o existencias no son números válidos.")
-                continue
-
-            producto = Producto.objects.filter(sku=sku).first()
-            nuevo = producto is None
-            if nuevo:
-                if not fila.get("nombre") or precio is None:
-                    resultado.errores.append(f"Fila {num} ({sku}): producto nuevo sin nombre o sin precio.")
-                    continue
-                producto = Producto(sku=sku, stock=0)
-            if fila.get("nombre"):
-                producto.nombre = fila["nombre"]
-            if precio is not None:
-                producto.precio = precio
-            if fila.get("descripcion"):
-                producto.descripcion = fila["descripcion"]
-            if fila.get("categoria"):
-                producto.categoria, _ = Categoria.objects.get_or_create(nombre=fila["categoria"])
-            producto.save()
-
-            if existencias is not None:
-                disponibles = max(existencias - piezas_apartadas(producto), 0)
-                inventario.fijar(
-                    producto,
-                    disponibles,
-                    tipo=MovimientoInventario.Tipo.IMPORTACION,
-                    nota=f"Importación: {existencias} piezas en el archivo",
-                    usuario=usuario,
-                )
-            if nuevo:
-                resultado.creados += 1
-            else:
-                resultado.actualizados += 1
-
-        if resultado.errores:
-            # Todo o nada: si una fila está mal no se aplica ninguna, así
-            # no te quedas con medio inventario cargado.
-            transaction.set_rollback(True)
-            resultado.creados = resultado.actualizados = 0
-    return resultado
-
-
-COLUMNAS = ["sku", "nombre", "precio", "existencias", "categoria", "descripcion"]
-
+# ------------------------------------------------------------- exportar
 
 def exportar_excel():
-    """Devuelve el inventario actual como archivo de Excel (bytes).
-
-    Sirve también como plantilla: lo cambias y lo vuelves a subir.
-    """
+    """El inventario actual en el mismo formato. Sirve de plantilla para el
+    conteo mensual: cambias «existencias» por lo que contaste y lo subes."""
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
@@ -197,12 +270,16 @@ def exportar_excel():
     for celda in hoja[1]:
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = PatternFill("solid", fgColor="08122B")
-    for p in Producto.objects.select_related("categoria").order_by("sku"):
+    variantes = Variante.objects.select_related("producto__categoria").order_by(
+        "producto__clave", "orden", "nombre"
+    )
+    for v in variantes:
+        p = v.producto
         hoja.append([
-            p.sku, p.nombre, float(p.precio), p.stock + piezas_apartadas(p),
+            p.clave, p.nombre, v.nombre, float(p.precio), v.stock + piezas_apartadas(v),
             p.categoria.nombre if p.categoria else "", p.descripcion,
         ])
-    for col, ancho in zip("ABCDEF", (14, 34, 12, 13, 18, 50)):
+    for col, ancho in zip("ABCDEFG", (14, 30, 12, 11, 13, 16, 50)):
         hoja.column_dimensions[col].width = ancho
     hoja.freeze_panes = "A2"
     salida = io.BytesIO()

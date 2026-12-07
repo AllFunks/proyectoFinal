@@ -44,10 +44,10 @@ def reservar(pedido, *, minutos=None, horas=None):
             stock_reservado=True, reserva_vence=_vence(minutos, horas)
         )
         if ganado:
-            for item in pedido.items.select_related("producto"):
-                if item.producto_id:
+            for item in pedido.items.select_related("variante__producto"):
+                if item.variante_id:
                     inventario.descontar(
-                        item.producto,
+                        item.variante,
                         item.cantidad,
                         tipo=MovimientoInventario.Tipo.RESERVA,
                         pedido=pedido.referencia.hex[:8],
@@ -72,10 +72,10 @@ def liberar(pedido, nota="Pedido no pagado"):
             estado=Pedido.Estado.PAGADO
         ).update(stock_reservado=False, reserva_vence=None)
         if ganado:
-            for item in pedido.items.select_related("producto"):
-                if item.producto_id:
+            for item in pedido.items.select_related("variante__producto"):
+                if item.variante_id:
                     inventario.reponer(
-                        item.producto,
+                        item.variante,
                         item.cantidad,
                         tipo=MovimientoInventario.Tipo.LIBERACION,
                         nota=nota,

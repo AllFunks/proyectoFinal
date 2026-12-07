@@ -9,17 +9,22 @@ from .models import Categoria, Producto
 
 def catalogo(request):
     liberar_vencidas()
-    productos = Producto.objects.filter(activo=True).select_related("categoria")
+    productos = (
+        Producto.objects.filter(activo=True)
+        .con_stock()
+        .select_related("categoria")
+        .prefetch_related("variantes")
+    )
     consulta = request.GET.get("q", "").strip()
     if consulta:
         productos = productos.filter(
-            Q(nombre__icontains=consulta) | Q(descripcion__icontains=consulta) | Q(sku__iexact=consulta)
+            Q(nombre__icontains=consulta) | Q(descripcion__icontains=consulta) | Q(clave__icontains=consulta)
         )
     categoria = request.GET.get("categoria")
     if categoria:
         productos = productos.filter(categoria__slug=categoria)
     if request.GET.get("disponibles"):
-        productos = productos.filter(stock__gt=0)
+        productos = productos.filter(stock_total__gt=0)
     return render(
         request,
         "tienda/catalogo.html",
@@ -34,14 +39,21 @@ def catalogo(request):
 
 def detalle(request, slug):
     liberar_vencidas()
-    producto = get_object_or_404(Producto, slug=slug, activo=True)
-    en_cesta = Cesta(request).cantidad_de(producto)
+    producto = get_object_or_404(Producto.objects.con_stock(), slug=slug, activo=True)
+    cesta = Cesta(request)
+    opciones = []
+    for v in producto.variantes.all():
+        en_cesta = cesta.cantidad_de(v)
+        opciones.append({"variante": v, "en_cesta": en_cesta, "puede_agregar": max(v.stock - en_cesta, 0)})
+    elegida = next((o for o in opciones if o["puede_agregar"]), None)
     return render(
         request,
         "tienda/detalle.html",
         {
             "producto": producto,
-            "en_cesta": en_cesta,
-            "puede_agregar": max(producto.stock - en_cesta, 0),
+            "opciones": opciones,
+            "elegida": elegida,
+            "una_sola": len(opciones) == 1 and opciones[0]["variante"].nombre == "Único",
+            "en_cesta": sum(o["en_cesta"] for o in opciones),
         },
     )

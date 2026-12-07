@@ -62,8 +62,9 @@ class Pedido(models.Model):
 
 class PedidoItem(models.Model):
     pedido = models.ForeignKey(Pedido, related_name="items", on_delete=models.CASCADE)
-    producto = models.ForeignKey(
-        "tienda.Producto",
+    variante = models.ForeignKey(
+        "tienda.Variante",
+        verbose_name="color / talla",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,

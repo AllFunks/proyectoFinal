@@ -9,7 +9,7 @@ from pagos import stock
 from pagos.forms import DatosClienteForm
 from pagos.models import Pedido, PedidoItem
 from tienda.inventario import StockInsuficiente
-from tienda.models import Producto
+from tienda.models import Variante
 
 from .cesta import Cesta
 
@@ -42,46 +42,54 @@ def ver(request):
 
 
 @require_POST
-def agregar(request, producto_id):
-    producto = get_object_or_404(Producto, pk=producto_id, activo=True)
+def agregar(request):
+    """Agrega el color/talla elegido (campo «variante») a la cesta."""
+    try:
+        variante_id = int(request.POST.get("variante", ""))
+    except ValueError:
+        messages.error(request, "Elige un color o talla.")
+        return _regresar(request)
+    variante = get_object_or_404(
+        Variante.objects.select_related("producto"), pk=variante_id, producto__activo=True
+    )
     cesta = Cesta(request)
     pedidas = _cantidad(request)
-    antes = cesta.cantidad_de(producto)
-    ahora = cesta.agregar(producto, pedidas)
-    if producto.agotado:
-        messages.error(request, f"Lo sentimos, «{producto.nombre}» está agotado.")
+    antes = cesta.cantidad_de(variante)
+    ahora = cesta.agregar(variante, pedidas)
+    if variante.agotado:
+        messages.error(request, f"Lo sentimos, «{variante}» está agotado.")
     elif ahora - antes < pedidas:
         messages.warning(
             request,
-            f"Solo hay {producto.stock} piezas de «{producto.nombre}»; "
+            f"Solo hay {variante.stock} piezas de «{variante}»; "
             f"tienes {ahora} en tu cesta, el máximo disponible.",
         )
     else:
-        messages.success(request, f"Agregamos «{producto.nombre}» a tu cesta.")
+        messages.success(request, f"Agregamos «{variante}» a tu cesta.")
     return _regresar(request)
 
 
 @require_POST
-def actualizar(request, producto_id):
-    """Botones − / + / Eliminar de la cesta. Con − en 1 se quita el producto."""
-    producto = get_object_or_404(Producto, pk=producto_id)
+def actualizar(request, variante_id):
+    """Botones − / + / Eliminar de la cesta. Con − en 1 se quita."""
+    variante = get_object_or_404(Variante.objects.select_related("producto"), pk=variante_id)
     cesta = Cesta(request)
-    actual = cesta.cantidad_de(producto)
+    actual = cesta.cantidad_de(variante)
     accion = request.POST.get("accion")
     if accion == "sumar":
-        nueva = cesta.fijar(producto, actual + 1)
+        nueva = cesta.fijar(variante, actual + 1)
         if nueva <= actual:
-            messages.warning(request, f"Ya tienes todas las piezas disponibles de «{producto.nombre}».")
+            messages.warning(request, f"Ya tienes todas las piezas disponibles de «{variante}».")
     elif accion == "restar":
-        if cesta.fijar(producto, actual - 1) == 0:
-            messages.info(request, f"Quitamos «{producto.nombre}» de tu cesta.")
+        if cesta.fijar(variante, actual - 1) == 0:
+            messages.info(request, f"Quitamos «{variante}» de tu cesta.")
     elif accion == "eliminar":
-        cesta.quitar(producto)
-        messages.info(request, f"Quitamos «{producto.nombre}» de tu cesta.")
+        cesta.quitar(variante)
+        messages.info(request, f"Quitamos «{variante}» de tu cesta.")
     else:
         pedidas = _cantidad(request, actual)
-        if cesta.fijar(producto, pedidas) < pedidas:
-            messages.warning(request, f"De «{producto.nombre}» solo quedan {producto.stock}.")
+        if cesta.fijar(variante, pedidas) < pedidas:
+            messages.warning(request, f"De «{variante}» solo quedan {variante.stock}.")
     return _regresar(request)
 
 
@@ -103,8 +111,8 @@ def confirmar(request):
                 PedidoItem.objects.bulk_create(
                     PedidoItem(
                         pedido=pedido,
-                        producto=l.producto,
-                        titulo=l.producto.nombre,
+                        variante=l.variante,
+                        titulo=str(l.variante),
                         precio_unitario=l.producto.precio,
                         cantidad=l.cantidad,
                     )

@@ -38,6 +38,9 @@
         <div class="card-body d-flex flex-column">
           <a class="stretched-link text-decoration-none text-reset fw-semibold" href="{{ p.get_absolute_url }}">{{ p.nombre }}</a>
           <div class="mt-1 mb-2">${{ p.precio|floatformat:2 }} MXN</div>
+          {% with vs=p.variantes.all %}{% if vs|length > 1 %}
+            <div class="small text-secondary mb-2">{% for v in vs %}{% if v.stock %}{{ v.nombre }}{% if not forloop.last %} · {% endif %}{% endif %}{% endfor %}</div>
+          {% endif %}{% endwith %}
           <div class="mt-auto">{% include "tienda/_stock.html" with p=p %}</div>
         </div>
       </div>

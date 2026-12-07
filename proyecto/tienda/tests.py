@@ -1,91 +1,145 @@
 import io
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
-from openpyxl import load_workbook
+from django.utils import timezone
+from openpyxl import Workbook, load_workbook
 
-from . import inventario
-from .importar import importar_csv
-from .models import MovimientoInventario, Producto
+from . import inventario, reportes
+from .importar import aplicar, analizar
+from .models import MovimientoInventario, Producto, Variante
+
+T = MovimientoInventario.Tipo
 
 
-def producto(stock=5, sku="CAR-01", **extra):
-    datos = {"nombre": "Cartera Citadino", "precio": Decimal("850.00"), "stock": stock, "sku": sku}
-    datos.update(extra)
-    return Producto.objects.create(**datos)
+def producto(clave="BI-103 AL", precio="500", **colores):
+    """producto(Negro=6, Cafe=1) -> Producto con esas variantes."""
+    p = Producto.objects.create(clave=clave, nombre=clave, precio=Decimal(precio))
+    for nombre, stock in (colores or {"Único": 5}).items():
+        Variante.objects.create(producto=p, nombre=nombre, stock=stock)
+    return p
+
+
+def excel(*filas, titulos=("clave", "nombre", "color", "precio", "existencias")):
+    libro = Workbook()
+    hoja = libro.active
+    hoja.append(list(titulos))
+    for f in filas:
+        hoja.append(list(f))
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()
 
 
 class InventarioTests(TestCase):
+    def setUp(self):
+        self.v = producto(Negro=3).variantes.get()
+
     def test_descontar_y_registrar(self):
-        p = producto(stock=3)
-        inventario.descontar(p, 2, pedido="abc")
-        p.refresh_from_db()
-        self.assertEqual(p.stock, 1)
-        mov = p.movimientos.get()
+        inventario.descontar(self.v, 2, pedido="abc")
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.stock, 1)
+        mov = self.v.movimientos.get()
         self.assertEqual((mov.cantidad, mov.stock_resultante, mov.pedido), (-2, 1, "abc"))
 
     def test_no_vende_mas_de_lo_que_hay(self):
-        p = producto(stock=1)
-        inventario.descontar(p, 1)
+        inventario.descontar(self.v, 3)
         with self.assertRaises(inventario.StockInsuficiente) as ctx:
-            inventario.descontar(p, 1)
+            inventario.descontar(self.v, 1)
         self.assertEqual(ctx.exception.disponibles, 0)
-        p.refresh_from_db()
-        self.assertEqual(p.stock, 0)
 
     def test_ajuste_negativo_no_baja_de_cero(self):
-        p = producto(stock=2)
-        inventario.ajustar(p, -5)
-        p.refresh_from_db()
-        self.assertEqual(p.stock, 0)
+        inventario.ajustar(self.v, -5)
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.stock, 0)
 
     def test_base_de_datos_rechaza_stock_negativo(self):
-        p = producto(stock=0)
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Producto.objects.filter(pk=p.pk).update(stock=-1)
+            Variante.objects.filter(pk=self.v.pk).update(stock=-1)
 
-    def test_slug_unico(self):
-        a = producto(sku="A")
-        b = producto(sku="B")
-        self.assertNotEqual(a.slug, b.slug)
+    def test_stock_del_producto_es_la_suma_de_colores(self):
+        p = producto("BI-55 E", Negro=3, Café=2)
+        self.assertEqual(p.stock, 5)
+        self.assertEqual(Producto.objects.con_stock().get(pk=p.pk).stock, 5)
+        self.assertEqual(Variante.objects.get(producto=p, nombre="Negro").sku, "BI-55E-NEGRO")
 
 
 class ImportarTests(TestCase):
-    def test_crea_y_actualiza(self):
-        producto(stock=1, sku="CAR-01")
-        csv = (
-            "SKU;Nombre;Precio;Existencias;Categoría\n"
-            "CAR-01;;;7;\n"
-            "CIN-02;Cinturón café;$1,250.00;4;Cinturones\n"
-        ).encode("utf-8-sig")
-        r = importar_csv(io.BytesIO(csv))
-        self.assertTrue(r.ok, r.errores)
-        self.assertEqual((r.creados, r.actualizados), (1, 1))
-        self.assertEqual(Producto.objects.get(sku="CAR-01").stock, 7)
-        cin = Producto.objects.get(sku="CIN-02")
-        self.assertEqual((cin.stock, cin.precio, cin.categoria.nombre), (4, Decimal("1250.00"), "Cinturones"))
-        self.assertTrue(cin.movimientos.filter(tipo=MovimientoInventario.Tipo.IMPORTACION).exists())
+    def test_carga_inicial_con_colores(self):
+        datos = excel(
+            ["BI-103 AL", "Billetera BI-103 AL", "Negro", 500, 6],
+            ["BI-103 AL", "", "café", "", 1],
+            ["H6-100 REV", "", "", "$100.00", 4],
+        )
+        plan, _ = analizar(datos)
+        self.assertTrue(plan.ok, plan.errores)
+        self.assertEqual(plan.productos_nuevos, 2)
+        self.assertFalse(Producto.objects.exists())  # analizar no guarda
+        aplicar(datos)
+        p = Producto.objects.get(clave="BI-103 AL")
+        self.assertEqual((p.nombre, p.precio, p.stock), ("Billetera BI-103 AL", Decimal("500"), 7))
+        self.assertEqual(p.variantes.get(nombre="Café").stock, 1)
+        self.assertEqual(Producto.objects.get(clave="H6-100 REV").variantes.get().nombre, "Único")
+        self.assertTrue(MovimientoInventario.objects.filter(tipo=T.IMPORTACION).exists())
+
+    def test_conteo_mensual_muestra_diferencias(self):
+        producto("BI-55 E", Negro=3, Café=2)
+        plan, _ = analizar(excel(["BI-55 E", "", "Negro", "", 2], ["BI-55 E", "", "Café", "", 2]))
+        self.assertEqual([(c.color, c.diferencia) for c in plan.con_diferencia], [("Negro", -1)])
+        aplicar(excel(["BI-55 E", "", "Negro", "", 2], ["BI-55 E", "", "Café", "", 2]))
+        negro = Variante.objects.get(nombre="Negro")
+        self.assertEqual(negro.stock, 2)
+        self.assertEqual(negro.movimientos.get().tipo, T.CONTEO)
 
     def test_una_fila_mala_no_aplica_nada(self):
-        csv = b"sku,nombre,precio,existencias\nA,Bolsa,100,2\nB,Mochila,,3\n"
-        r = importar_csv(io.BytesIO(csv))
-        self.assertFalse(r.ok)
+        plan = aplicar(excel(["A", "Bolsa", "", 100, 2], ["B", "Mochila", "", "", 3]))
+        self.assertFalse(plan.ok)
         self.assertFalse(Producto.objects.exists())
 
-    def test_descuenta_piezas_apartadas(self):
-        from pagos.models import Pedido, PedidoItem
-        from pagos import stock
+    def test_repetidos_es_error(self):
+        plan, _ = analizar(excel(["A", "", "Negro", 1, 1], ["A", "", "negro", 1, 1]))
+        self.assertFalse(plan.ok)
 
-        p = producto(stock=5)
+    def test_descuenta_piezas_apartadas(self):
+        from pagos import stock
+        from pagos.models import Pedido, PedidoItem
+
+        v = producto(Negro=5).variantes.get()
         pedido = Pedido.objects.create(nombre="Ana", email="a@e.com")
-        PedidoItem.objects.create(pedido=pedido, producto=p, titulo=p.nombre, precio_unitario=p.precio, cantidad=2)
+        PedidoItem.objects.create(pedido=pedido, variante=v, titulo=str(v), precio_unitario=500, cantidad=2)
         stock.reservar(pedido, minutos=30)
-        importar_csv(io.BytesIO(b"sku,existencias\nCAR-01,10\n"))
-        p.refresh_from_db()
-        self.assertEqual(p.stock, 8)  # 10 en bodega - 2 apartadas
+        aplicar(excel(["BI-103 AL", "", "Negro", "", 10]))
+        v.refresh_from_db()
+        self.assertEqual(v.stock, 8)  # 10 contadas - 2 apartadas
+
+    def test_csv_tambien_funciona(self):
+        plan = aplicar("clave;color;precio;existencias\nA;Negro;$1,250.00;4\n".encode("utf-8-sig"))
+        self.assertTrue(plan.ok, plan.errores)
+        self.assertEqual(Producto.objects.get().precio, Decimal("1250"))
+
+    def test_archivo_roto(self):
+        plan, _ = analizar(b"PK\x03\x04basura")
+        self.assertIn("No pudimos leer", plan.errores[0])
+
+
+class ReporteTests(TestCase):
+    def test_columnas_como_tu_excel(self):
+        v = producto(Negro=0).variantes.get()
+        inventario.reponer(v, 10, tipo=T.IMPORTACION)
+        MovimientoInventario.objects.update(creado=timezone.now() - timedelta(days=40))  # mes pasado
+        inventario.reponer(v, 5, tipo=T.ENTRADA)
+        inventario.descontar(v, 3, tipo=T.RESERVA)  # venta
+        inventario.descontar(v, 1, tipo=T.RESERVA)
+        inventario.reponer(v, 1, tipo=T.LIBERACION)  # esa no se pagó
+        inventario.descontar(v, 1, tipo=T.SALIDA)  # merma
+        hoy = timezone.localdate()
+        (r,) = reportes.reporte(hoy - timedelta(days=5), hoy)
+        self.assertEqual((r.inicial, r.entradas, r.ventas, r.otros, r.final), (10, 5, 3, -1, 11))
+        self.assertEqual(r.venta_pesos, Decimal("1500"))
 
 
 class AdminTests(TestCase):
@@ -93,74 +147,77 @@ class AdminTests(TestCase):
         self.admin = User.objects.create_superuser("alfonso", "a@e.com", "x")
         self.client.force_login(self.admin)
 
-    def _post(self, p, stock, initial):
-        url = reverse("admin:tienda_producto_change", args=[p.pk])
-        datos = {
-            "sku": p.sku, "nombre": p.nombre, "slug": p.slug, "categoria": "",
-            "descripcion": "", "precio": "850.00", "stock": stock,
-            "initial-stock": initial, "activo": "on",
-            "movimientos-TOTAL_FORMS": "0", "movimientos-INITIAL_FORMS": "0",
-            "movimientos-MIN_NUM_FORMS": "0", "movimientos-MAX_NUM_FORMS": "0",
-        }
-        return self.client.post(url, datos)
-
     def test_cambio_de_stock_guarda_diferencia(self):
-        p = producto(stock=5)
-        # Mientras Alfonso editaba (veía 5), se vendió 1 pieza.
-        inventario.descontar(p, 1)
-        r = self._post(p, 8, 5)  # quiere sumar 3 piezas que llegaron
-        self.assertEqual(r.status_code, 302)
-        p.refresh_from_db()
-        self.assertEqual(p.stock, 7)  # 4 + 3, no se pierde la venta
-        self.assertEqual(p.movimientos.first().usuario, self.admin)
+        p = producto(Negro=5)
+        v = p.variantes.get()
+        inventario.descontar(v, 1)  # se vendió 1 mientras editaba (veía 5)
+        datos = {
+            "clave": p.clave, "nombre": p.nombre, "slug": p.slug, "categoria": "", "descripcion": "",
+            "precio": "500.00", "activo": "on",
+            "variantes-TOTAL_FORMS": "1", "variantes-INITIAL_FORMS": "1",
+            "variantes-MIN_NUM_FORMS": "0", "variantes-MAX_NUM_FORMS": "1000",
+            "variantes-0-id": v.pk, "variantes-0-producto": p.pk, "variantes-0-nombre": "Negro",
+            "variantes-0-sku": v.sku, "variantes-0-orden": "0",
+            "variantes-0-stock": "8", "initial-variantes-0-stock": "5",
+        }
+        r = self.client.post(reverse("admin:tienda_producto_change", args=[p.pk]), datos)
+        self.assertEqual(r.status_code, 302, getattr(r, "context", None) and r.context["errors"])
+        v.refresh_from_db()
+        self.assertEqual(v.stock, 7)  # 4 + 3: no se pierde la venta
+        self.assertEqual(v.movimientos.first().usuario, self.admin)
 
-    def test_importar_y_exportar(self):
-        archivo = io.BytesIO(b"sku,nombre,precio,existencias\nA,Bolsa,100,2\n")
-        archivo.name = "inv.csv"
-        r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
+    def test_registrar_entrada_y_salida(self):
+        v = producto(Negro=2).variantes.get()
+        url = reverse("admin:tienda_movimientoinventario_add")
+        self.client.post(url, {"variante": v.pk, "tipo": "entrada", "cantidad": 5, "nota": "Proveedor"})
+        self.client.post(url, {"variante": v.pk, "tipo": "salida", "cantidad": 1, "nota": "Merma"})
+        v.refresh_from_db()
+        self.assertEqual(v.stock, 6)
+        r = self.client.post(url, {"variante": v.pk, "tipo": "salida", "cantidad": 50})
+        v.refresh_from_db()
+        self.assertEqual(v.stock, 6)
+        self.assertEqual(v.movimientos.count(), 2)
+
+    def test_conteo_con_vista_previa(self):
+        producto("BI-55 E", Negro=3)
+        archivo = io.BytesIO(excel(["BI-55 E", "", "Negro", "", 1]))
+        archivo.name = "conteo.xlsx"
+        url = reverse("admin:tienda_producto_importar")
+        r = self.client.post(url, {"archivo": archivo})
+        self.assertContains(r, "Revisa los cambios")
+        self.assertEqual(Variante.objects.get().stock, 3)  # aún no cambia
+        r = self.client.post(url, {"confirmar": "1"})
         self.assertRedirects(r, reverse("admin:tienda_producto_changelist"))
-        r = self.client.get(reverse("admin:tienda_producto_exportar"))
-        hoja = load_workbook(io.BytesIO(r.content)).active
-        self.assertEqual([c.value for c in hoja[2]][:4], ["A", "Bolsa", 100, 2])
+        self.assertEqual(Variante.objects.get().stock, 1)
 
-    def test_ida_y_vuelta_con_excel(self):
-        """Descarga el Excel, cambia existencias y lo vuelve a subir."""
-        producto(stock=3, sku="CAR-01")
+    def test_exportar_y_reporte(self):
+        producto("BI-55 E", Negro=3, Café=2)
         r = self.client.get(reverse("admin:tienda_producto_exportar"))
-        libro = load_workbook(io.BytesIO(r.content))
-        hoja = libro.active
-        hoja["D2"] = 9
-        hoja.append(["CIN-02", "Cinturón", 1250, 4, "Cinturones", ""])
-        archivo = io.BytesIO()
-        libro.save(archivo)
-        archivo.seek(0)
-        archivo.name = "inventario.xlsx"
-        r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
-        self.assertRedirects(r, reverse("admin:tienda_producto_changelist"))
-        self.assertEqual(Producto.objects.get(sku="CAR-01").stock, 9)
-        self.assertEqual(Producto.objects.get(sku="CIN-02").stock, 4)
-
-    def test_archivo_que_no_es_excel(self):
-        archivo = io.BytesIO(b"PK\x03\x04basura")
-        archivo.name = "roto.xlsx"
-        r = self.client.post(reverse("admin:tienda_producto_importar"), {"archivo": archivo})
-        self.assertContains(r, "No pudimos leer el archivo")
+        filas = [[c.value for c in f][:5] for f in load_workbook(io.BytesIO(r.content)).active.iter_rows(min_row=2)]
+        self.assertIn(["BI-55 E", "BI-55 E", "Negro", 500, 3], filas)
+        r = self.client.get(reverse("admin:tienda_producto_reporte"))
+        self.assertEqual(r.status_code, 200)
+        r = self.client.get(reverse("admin:tienda_producto_reporte") + "?desde=2026-12-01&hasta=2026-12-31&excel=1")
+        self.assertEqual(r["Content-Type"].split(";")[0], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 class CatalogoTests(TestCase):
     def test_muestra_existencias(self):
-        producto(stock=12, sku="A", nombre="Bolsa")
-        producto(stock=2, sku="B", nombre="Mochila")
-        producto(stock=0, sku="C", nombre="Cartera")
+        producto("A", Único=12)
+        producto("B", Negro=1, Café=1)
+        producto("C", Negro=0)
         r = self.client.get(reverse("tienda:catalogo"))
         self.assertContains(r, "12 disponibles")
         self.assertContains(r, "¡Últimas 2 piezas!")
         self.assertContains(r, "Agotado")
         r = self.client.get(reverse("tienda:catalogo") + "?disponibles=1")
-        self.assertNotContains(r, "Cartera")
+        self.assertNotContains(r, ">C<")
 
-    def test_detalle_agotado_sin_boton(self):
-        p = producto(stock=0)
+    def test_detalle_colores_y_agotado(self):
+        p = producto("BI-109 E", Negro=0, Café=2)
         r = self.client.get(p.get_absolute_url())
+        self.assertContains(r, "Café")
+        self.assertContains(r, "agotado")
+        p2 = producto("X", Negro=0)
+        r = self.client.get(p2.get_absolute_url())
         self.assertNotContains(r, "Agregar a la cesta")
-        self.assertContains(r, "Agotado")

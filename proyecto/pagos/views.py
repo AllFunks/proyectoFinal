@@ -54,7 +54,7 @@ def pagar(request, referencia):
         return redirect("pagos:resultado", referencia=pedido.referencia)
     stock.liberar_vencidas()
     pedido.refresh_from_db()
-    tiene_productos = pedido.items.filter(producto__isnull=False).exists()
+    tiene_productos = pedido.items.filter(variante__isnull=False).exists()
     if tiene_productos and not pedido.stock_reservado:
         # Se tardó y el apartado venció: intentamos apartar de nuevo.
         try:
