@@ -146,6 +146,11 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Tipo de id de las tablas (igual que en Django 6, para que las
+# migraciones no cambien al usar Django 5.2).
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
@@ -181,6 +186,10 @@ TIENDA_AVISO_POCAS_PIEZAS = int(os.environ.get('TIENDA_AVISO_POCAS_PIEZAS', '3')
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+
+# Django 5.2 (el que funciona con MySQL 8.0) usa EMAIL_BACKEND;
+# MAILERS es el formato nuevo de Django 6.1. Dejamos los dos.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 MAILERS = {
     'default': {

@@ -1,4 +1,4 @@
-Django>=6.1,<6.2
+Django>=5.2,<5.3  # 5.2 LTS: soporte hasta abril 2028 y funciona con MySQL 8.0 (PythonAnywhere)
 mercadopago==3.7.0
 Pillow>=11
 openpyxl>=3.1
