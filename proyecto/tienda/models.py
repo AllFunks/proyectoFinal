@@ -49,6 +49,12 @@ class Producto(models.Model):
     descripcion = models.TextField("descripción", blank=True)
     precio = models.DecimalField("precio de venta", max_digits=10, decimal_places=2)
     imagen = models.ImageField(upload_to="productos/", blank=True)
+    imagen_2 = models.ImageField(
+        "segunda foto",
+        upload_to="productos/",
+        blank=True,
+        help_text="Se muestra al pasar el cursor sobre el producto: otro ángulo, el interior o la textura de la piel.",
+    )
     activo = models.BooleanField(
         default=True, help_text="Desmárcalo para ocultar el producto sin borrarlo."
     )
@@ -174,3 +180,29 @@ class MovimientoInventario(models.Model):
     def __str__(self):
         signo = "+" if self.cantidad > 0 else ""
         return f"{self.variante} {signo}{self.cantidad} ({self.get_tipo_display()})"
+
+
+class CodigoPostal(models.Model):
+    """Catálogo de códigos postales de México (SEPOMEX).
+
+    Se llena con ``python manage.py importar_cp CPdescarga.txt``. Sirve para
+    que en el formulario de envío la colonia, la ciudad y el estado se
+    llenen solos al escribir el código postal.
+    """
+
+    cp = models.CharField("código postal", max_length=5, db_index=True)
+    colonia = models.CharField(max_length=120)
+    municipio = models.CharField("municipio / alcaldía", max_length=120)
+    ciudad = models.CharField(max_length=120, blank=True)
+    estado = models.CharField(max_length=60)
+
+    class Meta:
+        ordering = ["cp", "colonia"]
+        verbose_name = "código postal"
+        verbose_name_plural = "códigos postales"
+        constraints = [
+            models.UniqueConstraint(fields=["cp", "colonia", "municipio"], name="cp_colonia_unica"),
+        ]
+
+    def __str__(self):
+        return f"{self.cp} · {self.colonia}, {self.municipio}"

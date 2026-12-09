@@ -1,30 +1,32 @@
 {% extends "todo/layout.html" %}
+{% block titulo %}Tu pedido · Citadino{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
-    <div class="card border-0 p-4 text-center">
+{% include "cesta/_pasos.html" with paso=4 %}
+<div style="max-width: 640px; margin: 0 auto">
+  <div>
+    <div class="ct-panel" style="text-align: center">
       {% if pedido.estado == "pagado" %}
-        <h1 class="h3">¡Gracias por tu compra!</h1>
+        <h1 style="margin-bottom: 16px">¡Gracias por tu compra!</h1>
         <p>Recibimos tu pago. Te enviaremos la confirmación a <strong>{{ pedido.email }}</strong>.</p>
       {% elif pedido.estado == "en_proceso" %}
-        <h1 class="h3">Estamos revisando tu pago</h1>
+        <h1 style="margin-bottom: 16px">Estamos revisando tu pago</h1>
         <p>Mercado Pago está validando el pago. Te avisaremos por correo en cuanto se confirme.</p>
       {% elif pedido.estado == "pendiente" and pedido.mp_payment_id %}
-        <h1 class="h3">Tu pedido está apartado</h1>
+        <h1 style="margin-bottom: 16px">Tu pedido está apartado</h1>
         <p>Completa el pago con la ficha o referencia que te dio Mercado Pago
            (por ejemplo, en OXXO o por SPEI). En cuanto se acredite, preparamos tu envío.</p>
       {% elif pedido.estado == "rechazado" or pedido.estado == "cancelado" %}
-        <h1 class="h3">El pago no se completó</h1>
+        <h1 style="margin-bottom: 16px">El pago no se completó</h1>
         <p>No se hizo ningún cargo. Puedes intentarlo de nuevo con otra tarjeta u otro medio de pago.</p>
       {% else %}
-        <h1 class="h3">Tu pedido sigue pendiente de pago</h1>
+        <h1 style="margin-bottom: 16px">Tu pedido sigue pendiente de pago</h1>
         <p>Si ya pagaste, en unos minutos se actualizará el estado.</p>
       {% endif %}
       <p class="small text-secondary">Pedido {{ pedido.referencia|stringformat:"s"|slice:":8" }}</p>
       {% if pedido.estado != "pagado" and pedido.estado != "en_proceso" %}
-        <a class="btn btn-primary mt-2" href="{% url 'pagos:resumen' pedido.referencia %}">Volver a intentar el pago</a>
+        <a class="ct-btn" style="margin-top: 8px" href="{% url 'pagos:resumen' pedido.referencia %}">Volver a intentar el pago</a>
       {% endif %}
-      <a class="btn btn-outline-primary mt-2" href="{% url 'home' %}">Seguir comprando</a>
+      <a class="ct-btn-borde" style="margin-top: 8px" href="{% url 'tienda:catalogo' %}">Seguir comprando</a>
     </div>
   </div>
 </div>

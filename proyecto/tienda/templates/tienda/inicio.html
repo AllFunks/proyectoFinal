@@ -1,0 +1,65 @@
+{% extends "todo/layout.html" %}
+{% block pagina %}
+<section class="ct-hero">
+  {% if video_portada %}
+    <video class="ct-hero-video" autoplay muted loop playsinline aria-hidden="true">
+      <source src="{{ video_portada }}" type="video/mp4">
+    </video>
+  {% else %}
+    <div class="ct-video-muestra" aria-hidden="true"></div>
+  {% endif %}
+  <div class="ct-hero-velo" aria-hidden="true"></div>
+  <div class="ct-contenedor ct-hero-texto">
+    <div>
+      <div class="ct-ceja">Quality Leather · Made in Mexico</div>
+      <h1>Piel que mejora con los años.</h1>
+      <p>Accesorios de piel hechos en México por artesanos. Resistentes, atemporales y listos para tu día a día.</p>
+      <div class="ct-hero-botones">
+        <a class="ct-btn-claro" href="#lo-mas-buscado">Ver colección</a>
+        <a class="ct-btn-claro-borde" href="#historia">Cómo las hacemos</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ct-confianza" aria-label="Por qué comprar en Citadino">
+  <div class="ct-contenedor ct-confianza-fila">
+    <div class="ct-confianza-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg>
+      <div><strong>Envíos a todo México</strong><br><span>Te avisamos cuando sale tu pedido</span></div>
+    </div>
+    <div class="ct-confianza-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <div><strong>Pago seguro</strong><br><span>Procesado por Mercado Pago</span></div>
+    </div>
+    <div class="ct-confianza-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2l.9-5.5-4-3.9 5.5-.8z"/></svg>
+      <div><strong>Fabricación artesanal</strong><br><span>Piel genuina, hecha en México</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="ct-contenedor ct-seccion" id="lo-mas-buscado">
+  <h2 class="ct-seccion-titulo">Lo más buscado</h2>
+  {% if productos %}
+    <div class="ct-rejilla">
+      {% for p in productos %}{% include "tienda/_tarjeta.html" with p=p %}{% endfor %}
+    </div>
+    <div style="text-align: center; margin-top: 48px">
+      <a class="ct-btn-borde" href="{% url 'tienda:catalogo' %}">Ver todos los productos</a>
+    </div>
+  {% else %}
+    <p class="text-secondary" style="text-align: center">Muy pronto verás aquí nuestros productos.</p>
+  {% endif %}
+</section>
+
+<section class="ct-contenedor" id="historia" style="padding-top: 48px; padding-bottom: 72px">
+  <div class="ct-historia">
+    <div>
+      <h2>Del taller a tu bolsillo</h2>
+      <p>Cada pieza Citadino se fabrica de forma artesanal en México, con piel genuina seleccionada y acabados pensados para durar muchos años.</p>
+    </div>
+    <div class="ct-historia-foto" aria-hidden="true"></div>
+  </div>
+</section>
+{% endblock %}

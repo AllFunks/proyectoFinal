@@ -19,13 +19,16 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
 
+from tienda import views as tienda_views
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('django.contrib.auth.urls')),
     path("pagos/", include("pagos.urls")),
     path("tienda/", include("tienda.urls")),
     path("cesta/", include("cesta.urls")),
-    path("",include("todo.urls")),
+    path("tareas/", include("todo.urls")),
+    path("", tienda_views.inicio, name="inicio"),
 ]
 
 if settings.DEBUG:

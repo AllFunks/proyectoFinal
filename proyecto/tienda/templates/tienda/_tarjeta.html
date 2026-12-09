@@ -1,0 +1,19 @@
+{% load tienda_extras %}
+{# Tarjeta de producto. Uso: {% include "tienda/_tarjeta.html" with p=producto %} #}
+<a class="ct-tarjeta {% if p.agotado %}ct-agotado{% endif %}" href="{{ p.get_absolute_url }}">
+  <div class="ct-foto">
+    {% if p.imagen %}
+      <img src="{{ p.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">
+    {% else %}
+      <div class="ct-foto-vacia">Foto próximamente</div>
+    {% endif %}
+    {% if p.imagen_2 %}
+      <img class="ct-foto-alt" src="{{ p.imagen_2.url }}" alt="" aria-hidden="true" loading="lazy">
+    {% endif %}
+    {% if p.agotado %}<span class="ct-etiqueta">Agotado</span>{% elif p.pocas_piezas %}<span class="ct-etiqueta">{% if p.stock == 1 %}¡Última pieza!{% else %}¡Últimas {{ p.stock }} piezas!{% endif %}</span>{% endif %}
+  </div>
+  <div class="ct-tarjeta-texto">
+    <div class="ct-tarjeta-nombre">{{ p.nombre }}</div>
+    <div class="ct-tarjeta-precio">${{ p.precio|pesos }} MXN</div>
+  </div>
+</a>

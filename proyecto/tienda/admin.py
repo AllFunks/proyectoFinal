@@ -10,7 +10,7 @@ from django.utils.html import format_html
 
 from . import inventario, reportes
 from .importar import aplicar, analizar, exportar_excel
-from .models import Categoria, MovimientoInventario, Producto, Variante
+from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -265,3 +265,10 @@ class MovimientoInventarioAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(CodigoPostal)
+class CodigoPostalAdmin(admin.ModelAdmin):
+    list_display = ("cp", "colonia", "municipio", "estado")
+    search_fields = ("cp", "colonia", "municipio")
+    list_filter = ("estado",)
