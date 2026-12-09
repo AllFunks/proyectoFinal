@@ -74,6 +74,15 @@ def crear_order(pedido):
     ]
     if not items:
         raise MercadoPagoError("El pedido no tiene artículos.")
+    if pedido.costo_envio:
+        items.append(
+            {
+                "external_code": "envio",
+                "title": "Envío",
+                "quantity": 1,
+                "unit_price": _monto(pedido.costo_envio),
+            }
+        )
 
     ref = str(pedido.referencia)
     url_resultado = _url_absoluta("pagos:resultado", referencia=ref)

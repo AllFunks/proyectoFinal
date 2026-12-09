@@ -149,3 +149,58 @@ class DireccionYCodigoPostalTests(TestCase):
         finally:
             os.remove(f.name)
         self.assertEqual(list(CodigoPostal.objects.values_list("cp", "colonia", "estado")), [("06700", "Roma Norte", "Ciudad de México")])
+
+
+class EnvioPorZonaTests(TestCase):
+    """Tarifas acordadas (sembradas por la migración tienda 0004)."""
+
+    def setUp(self):
+        self.cartera = Producto.objects.create(clave="C1", nombre="Cartera", precio=Decimal("400"))
+        self.bolso = Producto.objects.create(
+            clave="B1", nombre="Bolso", precio=Decimal("500"), tamano_envio=Producto.TamanoEnvio.BOLSO
+        )
+        self.vc = Variante.objects.create(producto=self.cartera, nombre="Negro", stock=10)
+        self.vb = Variante.objects.create(producto=self.bolso, nombre="Café", stock=10)
+
+    def comprar(self, estado, **cantidades):
+        for v, n in ((self.vc, cantidades.get("carteras", 0)), (self.vb, cantidades.get("bolsos", 0))):
+            if n:
+                self.client.post(reverse("cesta:agregar"), {"variante": v.pk, "cantidad": n})
+        self.client.post(reverse("cesta:confirmar"), {**DATOS_ENVIO, "estado_envio": estado})
+        return Pedido.objects.latest("creado")
+
+    def test_base_de_la_zona(self):
+        self.assertEqual(self.comprar("Ciudad de México", carteras=1).costo_envio, Decimal("99"))
+
+    def test_bolsos_extra_y_accesorios_no_suman(self):
+        # Ejemplo del documento: 2 bolsos y una cartera a Monterrey = 159 + 70.
+        pedido = self.comprar("Nuevo León", carteras=1, bolsos=2)
+        self.assertEqual(pedido.costo_envio, Decimal("229"))
+        self.assertEqual(pedido.total, Decimal("1400") + Decimal("229"))
+
+    def test_gratis_desde_1499(self):
+        self.assertEqual(self.comprar("Yucatán", bolsos=3).costo_envio, Decimal("0"))
+
+    def test_envio_va_a_mercado_pago(self):
+        from pagos import mercadopago_service
+
+        pedido = self.comprar("Puebla", carteras=1)
+        sdk = mock.MagicMock()
+        sdk.order.return_value.create.return_value = {
+            "status": 201, "response": {"id": "ORD1", "checkout_url": "https://mp/x"}
+        }
+        with mock.patch.object(mercadopago_service, "_sdk", return_value=sdk):
+            mercadopago_service.crear_order(pedido)
+        datos = sdk.order.return_value.create.call_args[0][0]
+        self.assertEqual(datos["total_amount"], "539.00")
+        self.assertIn({"external_code": "envio", "title": "Envío", "quantity": 1, "unit_price": "139.00"}, datos["items"])
+
+    def test_estado_desconocido_usa_zona_mas_cara(self):
+        from tienda import envio
+
+        self.assertEqual(envio.tarifa_para("Atlantis").zona, 4)
+        self.assertEqual(envio.tarifa_para("coahuila").zona, 3)
+
+    def test_cesta_avisa_cuanto_falta_para_gratis(self):
+        self.client.post(reverse("cesta:agregar"), {"variante": self.vc.pk, "cantidad": 1})
+        self.assertContains(self.client.get(reverse("cesta:ver")), "Te faltan $1,099.00 para el envío gratis")

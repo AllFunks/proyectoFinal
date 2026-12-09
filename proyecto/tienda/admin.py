@@ -10,7 +10,7 @@ from django.utils.html import format_html
 
 from . import inventario, reportes
 from .importar import aplicar, analizar, exportar_excel
-from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal
+from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal, TarifaEnvio
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -56,9 +56,9 @@ class PeriodoForm(forms.Form):
 
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
-    list_display = ("clave", "nombre", "categoria", "precio", "existencias", "colores", "estado_stock", "activo")
+    list_display = ("clave", "nombre", "categoria", "precio", "tamano_envio", "existencias", "colores", "estado_stock", "activo")
     list_editable = ("precio", "activo")
-    list_filter = ("activo", "categoria")
+    list_filter = ("activo", "categoria", "tamano_envio")
     search_fields = ("clave", "nombre", "variantes__sku")
     prepopulated_fields = {"slug": ("nombre",)}
     inlines = [VarianteInline]
@@ -272,3 +272,9 @@ class CodigoPostalAdmin(admin.ModelAdmin):
     list_display = ("cp", "colonia", "municipio", "estado")
     search_fields = ("cp", "colonia", "municipio")
     list_filter = ("estado",)
+
+
+@admin.register(TarifaEnvio)
+class TarifaEnvioAdmin(admin.ModelAdmin):
+    list_display = ("zona", "nombre", "base", "extra_por_bolso", "gratis_desde")
+    list_editable = ("base", "extra_por_bolso", "gratis_desde")

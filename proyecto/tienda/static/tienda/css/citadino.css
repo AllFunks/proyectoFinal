@@ -257,6 +257,8 @@ h3, .h3 { font-size: 1.15rem; }
 .ct-campo label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--marino); }
 .ct-campo input { height: 48px; border: 1px solid var(--borde-fuerte); background: #fff; padding: 0 14px; font: inherit; font-size: 15px; color: var(--marino); border-radius: 0; }
 .ct-campo input:focus { outline: 2px solid var(--dorado); outline-offset: 0; border-color: var(--dorado-texto); }
+.ct-campo select { height: 48px; border: 1px solid var(--borde-fuerte); background-color: #fff; padding: 0 36px 0 14px; font: inherit; font-size: 15px; color: var(--marino); border-radius: 0; }
+.ct-campo select:focus { outline: 2px solid var(--dorado); outline-offset: 0; border-color: var(--dorado-texto); box-shadow: none; }
 .ct-campo .ct-error { font-size: 13px; color: #A3261B; }
 .ct-ayuda { font-size: 12px; color: var(--gris); }
 .ct-ayuda.error { color: #A3261B; }

@@ -34,8 +34,11 @@
     {% for l in lineas %}
       <div class="ct-fila"><span>{{ l.producto.nombre }}{% if l.variante.nombre != "Único" %} · {{ l.variante.nombre }}{% endif %} × {{ l.cantidad }}</span><span>${{ l.subtotal|pesos }}</span></div>
     {% endfor %}
-    <div class="ct-fila-total ct-fila"><span>Total</span><span>${{ total|pesos }} MXN</span></div>
-    <div class="ct-ayuda">Precios con IVA incluido.</div>
+    <div class="ct-fila"><span>Subtotal</span><span>${{ subtotal|pesos }}</span></div>
+    <div class="ct-fila"><span>Envío</span><span id="envio-costo">Elige tu estado</span></div>
+    <div class="ct-fila-total ct-fila"><span>Total</span><span id="envio-total" data-subtotal="{{ subtotal|stringformat:'s' }}">${{ subtotal|pesos }} MXN</span></div>
+    <div class="ct-ayuda">Precios con IVA incluido. Enviamos en 1 a 2 días hábiles.</div>
   </aside>
 </div>
+{{ costos_envio|json_script:"costos-envio" }}
 {% endblock %}
