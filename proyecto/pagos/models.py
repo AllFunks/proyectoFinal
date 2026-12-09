@@ -29,7 +29,7 @@ class Pedido(models.Model):
     )
 
     # Datos que regresa Mercado Pago
-    mp_preference_id = models.CharField(max_length=100, blank=True)
+    mp_order_id = models.CharField(max_length=100, blank=True)
     mp_payment_id = models.CharField(max_length=50, blank=True)
     mp_status = models.CharField(max_length=40, blank=True)
     mp_status_detail = models.CharField(max_length=80, blank=True)

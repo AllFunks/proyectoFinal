@@ -15,15 +15,19 @@ def crear_pedido():
     return pedido
 
 
-def respuesta_pago(pedido, status="approved", pago_id=123):
+def respuesta_order(pedido, status="processed", order_id="ORDTST1"):
     return {
         "status": 200,
         "response": {
-            "id": pago_id,
+            "id": order_id,
             "status": status,
             "status_detail": "accredited",
-            "payment_type_id": "credit_card",
             "external_reference": str(pedido.referencia),
+            "transactions": {
+                "payments": [
+                    {"id": "PAY1", "payment_method": {"id": "master", "type": "credit_card"}}
+                ]
+            },
         },
     }
 
@@ -38,46 +42,43 @@ class PagosTests(TestCase):
         self.assertEqual(crear_pedido().total, Decimal("1700.00"))
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
-    def test_pagar_crea_preferencia_y_redirige(self, SDK):
+    def test_pagar_crea_order_y_redirige(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.preference.return_value.create.return_value = {
+        SDK.return_value.order.return_value.create.return_value = {
             "status": 201,
-            "response": {
-                "id": "pref-1",
-                "init_point": "https://mp/real",
-                "sandbox_init_point": "https://mp/sandbox",
-            },
+            "response": {"id": "ORDTST1", "status": "created", "checkout_url": "https://mp/checkout"},
         }
         r = self.client.post(reverse("pagos:pagar", args=[pedido.referencia]))
-        self.assertRedirects(r, "https://mp/sandbox", fetch_redirect_response=False)
+        self.assertRedirects(r, "https://mp/checkout", fetch_redirect_response=False)
 
-        datos = SDK.return_value.preference.return_value.create.call_args.args[0]
+        datos = SDK.return_value.order.return_value.create.call_args.args[0]
+        self.assertEqual(datos["type"], "online")
+        self.assertEqual(datos["total_amount"], "1700.00")
         self.assertEqual(datos["external_reference"], str(pedido.referencia))
-        self.assertEqual(datos["items"][0]["unit_price"], 850.0)
+        self.assertEqual(datos["items"][0]["unit_price"], "850.00")
         self.assertEqual(datos["items"][0]["quantity"], 2)
-        self.assertEqual(datos["items"][0]["currency_id"], "MXN")
-        self.assertEqual(datos["auto_return"], "approved")
-        self.assertTrue(datos["notification_url"].endswith("/pagos/webhook/mercadopago/"))
+        online = datos["config"]["online"]
+        self.assertEqual(online["auto_return"], "approved")
+        self.assertTrue(online["success_url"].endswith(f"/pagos/pedido/{pedido.referencia}/resultado/"))
         pedido.refresh_from_db()
-        self.assertEqual(pedido.mp_preference_id, "pref-1")
+        self.assertEqual(pedido.mp_order_id, "ORDTST1")
 
     @override_settings(SITE_URL="http://127.0.0.1:8000")
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_en_localhost_no_manda_auto_return(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.preference.return_value.create.return_value = {
+        SDK.return_value.order.return_value.create.return_value = {
             "status": 201,
-            "response": {"id": "p", "init_point": "https://mp/real"},
+            "response": {"id": "ORDTST1", "checkout_url": "https://mp/checkout"},
         }
         self.client.post(reverse("pagos:pagar", args=[pedido.referencia]))
-        datos = SDK.return_value.preference.return_value.create.call_args.args[0]
-        self.assertNotIn("auto_return", datos)
-        self.assertNotIn("notification_url", datos)
+        datos = SDK.return_value.order.return_value.create.call_args.args[0]
+        self.assertNotIn("auto_return", datos["config"]["online"])
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_error_de_mercadopago_regresa_al_resumen(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.preference.return_value.create.return_value = {
+        SDK.return_value.order.return_value.create.return_value = {
             "status": 401,
             "response": {"message": "invalid token"},
         }
@@ -85,11 +86,14 @@ class PagosTests(TestCase):
         self.assertRedirects(r, reverse("pagos:resumen", args=[pedido.referencia]))
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
-    def test_resultado_consulta_el_pago_real(self, SDK):
+    def test_resultado_consulta_la_order_real(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido)
-        url = reverse("pagos:resultado", args=[pedido.referencia]) + "?payment_id=123&status=approved"
+        pedido.mp_order_id = "ORDTST1"
+        pedido.save()
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido)
+        url = reverse("pagos:resultado", args=[pedido.referencia]) + "?status=approved"
         r = self.client.get(url)
+        SDK.return_value.order.return_value.get.assert_called_with("ORDTST1")
         self.assertContains(r, "Gracias por tu compra")
         pedido.refresh_from_db()
         self.assertEqual(pedido.estado, Pedido.Estado.PAGADO)
@@ -99,8 +103,10 @@ class PagosTests(TestCase):
     def test_url_falsa_no_marca_pagado(self, SDK):
         """Alguien pone ?status=approved a mano, pero Mercado Pago dice rechazado."""
         pedido = crear_pedido()
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido, "rejected")
-        url = reverse("pagos:resultado", args=[pedido.referencia]) + "?payment_id=123&status=approved"
+        pedido.mp_order_id = "ORDTST1"
+        pedido.save()
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido, "failed")
+        url = reverse("pagos:resultado", args=[pedido.referencia]) + "?status=approved"
         self.client.get(url)
         pedido.refresh_from_db()
         self.assertEqual(pedido.estado, Pedido.Estado.RECHAZADO)
@@ -108,23 +114,24 @@ class PagosTests(TestCase):
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_webhook_formato_json(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido, "pending")
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido, "action_required")
         r = self.client.post(
             reverse("pagos:webhook"),
-            data={"type": "payment", "data": {"id": "123"}},
+            data={"action": "order.action_required", "type": "order", "data": {"id": "ORDTST1"}},
             content_type="application/json",
         )
         self.assertEqual(r.status_code, 200)
-        SDK.return_value.payment.return_value.get.assert_called_with("123")
+        SDK.return_value.order.return_value.get.assert_called_with("ORDTST1")
         pedido.refresh_from_db()
         self.assertEqual(pedido.estado, Pedido.Estado.PENDIENTE)
-        self.assertEqual(pedido.mp_payment_id, "123")
+        self.assertEqual(pedido.mp_order_id, "ORDTST1")
+        self.assertEqual(pedido.mp_payment_id, "PAY1")
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_webhook_formato_query(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido)
-        r = self.client.post(reverse("pagos:webhook") + "?type=payment&data.id=123")
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido)
+        r = self.client.post(reverse("pagos:webhook") + "?type=order&data.id=ORDTST1")
         self.assertEqual(r.status_code, 200)
         pedido.refresh_from_db()
         self.assertEqual(pedido.estado, Pedido.Estado.PAGADO)
@@ -132,16 +139,16 @@ class PagosTests(TestCase):
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_aviso_viejo_no_despaga(self, SDK):
         pedido = crear_pedido()
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido, "approved", 2)
-        self.client.post(reverse("pagos:webhook") + "?type=payment&data.id=2")
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(pedido, "rejected", 1)
-        self.client.post(reverse("pagos:webhook") + "?type=payment&data.id=1")
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido, "processed", "ORD2")
+        self.client.post(reverse("pagos:webhook") + "?type=order&data.id=ORD2")
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(pedido, "failed", "ORD1")
+        self.client.post(reverse("pagos:webhook") + "?type=order&data.id=ORD1")
         pedido.refresh_from_db()
         self.assertEqual(pedido.estado, Pedido.Estado.PAGADO)
-        self.assertEqual(pedido.mp_payment_id, "2")
+        self.assertEqual(pedido.mp_order_id, "ORD2")
 
     def test_webhook_ignora_otros_avisos(self):
-        r = self.client.post(reverse("pagos:webhook") + "?type=merchant_order&data.id=9")
+        r = self.client.post(reverse("pagos:webhook") + "?type=payment&data.id=9")
         self.assertEqual(r.status_code, 200)
 
     def test_demo_crea_pedido(self):

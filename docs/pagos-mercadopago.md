@@ -44,7 +44,7 @@ Openpay sale más barato por transacción. Si vas a vender al extranjero, Stripe
 
 ```
 Cliente → "Pagar con Mercado Pago"
-        → nuestra tienda crea una "preferencia" (el ticket con lo que se cobra)
+        → nuestra tienda crea una "order" (el ticket con lo que se cobra)
         → el cliente paga en la página de Mercado Pago
         → Mercado Pago lo regresa a /pagos/pedido/<ref>/resultado/
         → además, Mercado Pago nos avisa por detrás (webhook) cuando el pago cambia
@@ -83,8 +83,8 @@ pip install -r requirements.txt
 
 ### Paso 2. Crear tu aplicación en Mercado Pago
 1. Entra a <https://www.mercadopago.com.mx/developers/panel/app> con tu cuenta.
-2. **Crear aplicación** → nombre "Citadino" → tipo de pago **Pagos en línea** →
-   producto **Checkout Pro**.
+2. **Crear aplicación** → solución **Checkout Pro** → en *Otros datos*, tipo de
+   API **API de Orders** (la API de Preferences es la versión vieja, "legacy").
 3. En la aplicación, abre **Cuentas de prueba** y crea dos:
    **Vendedor** y **Comprador** (país México). Guarda usuario y contraseña.
 
@@ -169,15 +169,18 @@ python manage.py test pagos
    ```
    (Ese archivo no está en GitHub, así que las llaves quedan privadas.)
 4. **Reload**. Con `SITE_URL` en `https://`, Mercado Pago ya regresa solo al
-   cliente y nos manda el webhook a `/pagos/webhook/mercadopago/`.
-5. Opcional: en tu aplicación de Mercado Pago → **Webhooks** → URL
-   `https://allfunks.pythonanywhere.com/pagos/webhook/mercadopago/`, evento
-   **Pagos**, y pulsa *Simular* para ver que responde 200.
+   cliente a la tienda al aprobarse el pago.
+5. **Activa los avisos automáticos (webhooks).** Con la API de Orders se
+   configuran en el panel, no en el código: en tu aplicación de Mercado Pago →
+   **Webhooks** → modo **Prueba** → URL
+   `https://allfunks.pythonanywhere.com/pagos/webhook/mercadopago/` → evento
+   **Order (Mercado Pago)** → **Guardar**. Pulsa *Simular* para ver que responde 200.
+   Sin esto, un pago en OXXO que se haga días después no actualizaría el pedido.
 
 > Las cuentas gratis de PythonAnywhere solo pueden salir a sitios de una lista.
-> Si al pagar aparece "No pudimos conectar con Mercado Pago", revisa el log de
-> errores: puede que `api.mercadopago.com` no esté permitido y haga falta
-> cuenta de pago o mudarse a otro hosting.
+> `api.mercadopago.com` está en esa lista (revisado en dic 2026), así que el plan
+> gratis funciona. Si al pagar aparece "No pudimos conectar con Mercado Pago",
+> revisa el log de errores.
 
 ---
 
