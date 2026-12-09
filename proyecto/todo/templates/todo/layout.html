@@ -45,6 +45,9 @@
           <a class="nav-link active" aria-current="page" href="{% url 'home' %}">Productos</a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" href="{% url 'tienda:catalogo' %}">Tienda</a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" href="#">Novedades</a>
         </li>
         <li class="nav-item dropdown">
@@ -72,6 +75,7 @@
       {% else %}
         <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'login' %}">Entrar</a>
       {% endif %}
+      <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'cesta:ver' %}">Cesta{% if cesta_piezas %} <span class="badge text-bg-light">{{ cesta_piezas }}</span>{% endif %}</a>
     </div>
   </div>
 </nav>

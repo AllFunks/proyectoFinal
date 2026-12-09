@@ -1,0 +1,79 @@
+{% extends "todo/layout.html" %}
+{% block content %}
+<style>
+  .stock-ok { background: #e7efe6; color: #2f5a2c; font-weight: 600; }
+  .stock-pocas { background: #fbeed3; color: #8a5a00; font-weight: 600; }
+  .producto-foto { aspect-ratio: 4 / 5; object-fit: cover; background: #ece6da; border-radius: 1rem; }
+  .cantidad { max-width: 9rem; }
+  .opcion input { position: absolute; opacity: 0; }
+  .opcion span { display: inline-block; padding: .45rem .9rem; border: 1px solid #c9cfdc; border-radius: 2rem; cursor: pointer; transition: all .15s ease; }
+  .opcion input:checked + span { border-color: var(--navy); background: var(--navy); color: #fff; }
+  .opcion input:focus-visible + span { outline: 2px solid var(--gold); }
+  .opcion input:disabled + span { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
+  .opcion small { opacity: .75; }
+</style>
+<a class="small text-secondary" href="{% url 'tienda:catalogo' %}">← Volver a la tienda</a>
+<div class="row g-5 mt-1">
+  <div class="col-md-6">
+    {% if producto.imagen %}<img class="w-100 producto-foto" src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}">
+    {% else %}<div class="w-100 producto-foto"></div>{% endif %}
+  </div>
+  <div class="col-md-6">
+    {% if producto.categoria %}<div class="text-uppercase small text-secondary">{{ producto.categoria }}</div>{% endif %}
+    <h1>{{ producto.nombre }}</h1>
+    <p class="fs-4">${{ producto.precio|floatformat:2 }} MXN</p>
+    {% include "pagos/_mensajes.html" %}
+    {% if producto.descripcion %}<p class="text-secondary">{{ producto.descripcion|linebreaksbr }}</p>{% endif %}
+
+    {% if elegida %}
+      <form class="mt-4" method="post" action="{% url 'cesta:agregar' %}">
+        {% csrf_token %}
+        <input type="hidden" name="siguiente" value="{{ request.path }}">
+        {% if una_sola %}
+          <input type="hidden" name="variante" value="{{ elegida.variante.pk }}">
+          <p>{% include "tienda/_stock.html" with p=elegida.variante %}</p>
+        {% else %}
+          <fieldset class="mb-3">
+            <legend class="form-label small mb-2">Color / talla</legend>
+            <div class="d-flex flex-wrap gap-2">
+              {% for o in opciones %}
+                <label class="opcion">
+                  <input type="radio" name="variante" value="{{ o.variante.pk }}" data-max="{{ o.puede_agregar }}"
+                         {% if o == elegida %}checked{% endif %} {% if not o.puede_agregar %}disabled{% endif %}>
+                  <span>{{ o.variante.nombre }}
+                    <small>{% if o.variante.agotado %}· agotado{% elif o.variante.pocas_piezas %}· últimas {{ o.variante.stock }}{% else %}· {{ o.variante.stock }}{% endif %}</small>
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+        {% endif %}
+        <div class="d-flex gap-2 align-items-end">
+          <div>
+            <label class="form-label small" for="cantidad">Cantidad</label>
+            <input class="form-control cantidad" id="cantidad" type="number" name="cantidad" value="1" min="1" max="{{ elegida.puede_agregar }}">
+          </div>
+          <button class="btn btn-primary px-4" type="submit">Agregar a la cesta</button>
+        </div>
+      </form>
+      <script>
+        // Al cambiar de color, el máximo de la cantidad es el de ese color.
+        document.querySelectorAll('input[name="variante"][data-max]').forEach(function (r) {
+          r.addEventListener('change', function () {
+            var c = document.getElementById('cantidad');
+            c.max = r.dataset.max;
+            if (+c.value > +r.dataset.max) c.value = r.dataset.max;
+          });
+        });
+      </script>
+    {% elif producto.agotado %}
+      <button class="btn btn-secondary mt-4" disabled>Agotado</button>
+    {% else %}
+      <p class="mt-4 mb-0">Ya tienes en tu cesta todas las piezas disponibles.</p>
+    {% endif %}
+    {% if en_cesta %}
+      <p class="small text-secondary mt-3">Tienes {{ en_cesta }} en tu <a href="{% url 'cesta:ver' %}">cesta</a>.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -38,6 +39,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'todo',
+    'tienda',
+    'cesta',
+    'pagos',
 ]
 
 MIDDLEWARE = [
@@ -62,6 +66,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'cesta.context_processors.cesta',
             ],
         },
     },
@@ -73,12 +78,53 @@ WSGI_APPLICATION = 'proyecto.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Por defecto SQLite (un archivo, nada que instalar). Para usar MySQL pon
+# DB_MOTOR=mysql y los datos de conexión en variables de entorno; en tu
+# computadora puedes ponerlos en el archivo .env (guía: docs/mysql.md).
+def _cargar_env(ruta):
+    """Lee KEY=valor de un archivo .env (sin instalar nada extra)."""
+    if not ruta.exists():
+        return
+    for linea in ruta.read_text(encoding='utf-8').splitlines():
+        linea = linea.strip()
+        if linea and not linea.startswith('#') and '=' in linea:
+            clave, valor = linea.split('=', 1)
+            os.environ.setdefault(clave.strip(), valor.strip().strip('"').strip("'"))
+
+
+_cargar_env(BASE_DIR / '.env')
+
+if os.environ.get('DB_MOTOR', 'sqlite') == 'mysql':
+    try:
+        import MySQLdb  # noqa: F401  (mysqlclient, si lo tienes instalado)
+    except ImportError:
+        # PyMySQL se instala con pip en Mac, Windows y PythonAnywhere sin
+        # compilar nada. Le decimos a Django que lo use como mysqlclient.
+        import pymysql
+        pymysql.version_info = (2, 2, 1, 'final', 0)
+        pymysql.install_as_MySQLdb()
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.environ.get('DB_NOMBRE', 'citadino'),
+            'USER': os.environ.get('DB_USUARIO', 'citadino'),
+            'PASSWORD': os.environ.get('DB_CLAVE', ''),
+            'HOST': os.environ.get('DB_SERVIDOR', '127.0.0.1'),
+            'PORT': os.environ.get('DB_PUERTO', '3306'),
+            'OPTIONS': {
+                'charset': 'utf8mb4',  # acentos, ñ y emojis
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
+            'TEST': {'NAME': 'test_' + os.environ.get('DB_NOMBRE', 'citadino')},
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -100,12 +146,17 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Tipo de id de las tablas (igual que en Django 6, para que las
+# migraciones no cambien al usar Django 5.2).
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-mx'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'America/Mexico_City'
 
 USE_I18N = True
 
@@ -118,9 +169,27 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# Fotos de productos que subes desde el admin.
+# En PythonAnywhere agrega en la pestaña Web: URL /media/ -> carpeta proyecto/media
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Inventario
+# Minutos que se apartan las piezas mientras el cliente paga con tarjeta.
+TIENDA_RESERVA_MINUTOS = int(os.environ.get('TIENDA_RESERVA_MINUTOS', '30'))
+# Horas que se apartan si genera ficha de OXXO o SPEI (pago en efectivo/transferencia).
+TIENDA_RESERVA_EFECTIVO_HORAS = int(os.environ.get('TIENDA_RESERVA_EFECTIVO_HORAS', '72'))
+# A partir de cuántas piezas se muestra «¡Quedan pocas!».
+TIENDA_AVISO_POCAS_PIEZAS = int(os.environ.get('TIENDA_AVISO_POCAS_PIEZAS', '3'))
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+
+# Django 5.2 (el que funciona con MySQL 8.0) usa EMAIL_BACKEND;
+# MAILERS es el formato nuevo de Django 6.1. Dejamos los dos.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 MAILERS = {
     'default': {
@@ -132,3 +201,19 @@ MAILERS = {
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'home'
+
+# Mercado Pago (Checkout Pro)
+# Guía paso a paso: docs/pagos-mercadopago.md
+# Las llaves NUNCA se escriben aquí: se leen de variables de entorno.
+MERCADOPAGO_ACCESS_TOKEN = os.environ.get('MERCADOPAGO_ACCESS_TOKEN', '')
+MERCADOPAGO_PUBLIC_KEY = os.environ.get('MERCADOPAGO_PUBLIC_KEY', '')
+# True mientras usas credenciales de prueba. Activa la página /pagos/prueba/.
+MERCADOPAGO_MODO_PRUEBA = os.environ.get('MERCADOPAGO_MODO_PRUEBA', 'True') == 'True'
+# Máximo de mensualidades que se ofrecen con tarjeta de crédito.
+MERCADOPAGO_MAX_MENSUALIDADES = int(os.environ.get('MERCADOPAGO_MAX_MENSUALIDADES', '12'))
+# Tipos de pago a ocultar, separados por coma. Ej.: "ticket" quita efectivo/OXXO.
+MERCADOPAGO_EXCLUIR_TIPOS = [
+    t.strip() for t in os.environ.get('MERCADOPAGO_EXCLUIR_TIPOS', '').split(',') if t.strip()
+]
+# Dirección pública del sitio, para que Mercado Pago sepa a dónde regresar al cliente.
+SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')

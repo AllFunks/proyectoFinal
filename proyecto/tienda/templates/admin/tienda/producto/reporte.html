@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a> ›
+  <a href="{% url 'admin:tienda_producto_changelist' %}">Productos</a> › Reporte
+</div>
+{% endblock %}
+{% block content %}
+<style>.inv td, .inv th { padding: 6px 10px; text-align: right; } .inv td:nth-child(-n+2), .inv th:nth-child(-n+2) { text-align: left; }</style>
+<form method="get" style="margin-bottom: 1rem">
+  Del {{ form.desde }} al {{ form.hasta }}
+  <input type="submit" value="Ver">
+  <a class="button" href="?desde={{ desde|date:'Y-m-d' }}&hasta={{ hasta|date:'Y-m-d' }}&excel=1">Descargar en Excel</a>
+</form>
+<p>Ventas = piezas vendidas en línea (las de pedidos no pagados ya regresaron). Ajustes = salidas y diferencias del inventario físico.</p>
+<table class="inv">
+  <thead><tr><th>Clave</th><th>Color / talla</th><th>P.VTA</th><th>INV.I.</th><th>ENT</th><th>VENTAS</th><th>AJUSTES</th><th>INV.F.</th><th>VENTA $</th></tr></thead>
+  <tbody>
+  {% for r in renglones %}
+    <tr><td>{{ r.variante.producto.clave }}</td><td>{{ r.variante.nombre }}</td><td>${{ r.variante.producto.precio }}</td>
+        <td>{{ r.inicial }}</td><td>{{ r.entradas }}</td><td>{{ r.ventas }}</td><td>{{ r.otros }}</td><td>{{ r.final }}</td><td>${{ r.venta_pesos }}</td></tr>
+  {% empty %}
+    <tr><td colspan="9">Sin movimientos en este periodo.</td></tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr><th>TOTAL</th><th></th><th></th><th>{{ totales.inicial }}</th><th>{{ totales.entradas }}</th><th>{{ totales.ventas }}</th><th>{{ totales.otros }}</th><th>{{ totales.final }}</th><th>${{ totales.venta_pesos }}</th></tr></tfoot>
+</table>
+{% endblock %}
