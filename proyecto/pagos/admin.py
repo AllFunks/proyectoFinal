@@ -10,8 +10,8 @@ class PedidoItemInline(admin.TabularInline):
 
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
-    list_display = ("referencia", "nombre", "email", "estado", "mp_metodo", "total", "creado")
-    list_filter = ("estado", "mp_metodo", "creado")
+    list_display = ("referencia", "nombre", "email", "estado", "mp_metodo", "total", "stock_reservado", "conflicto_stock", "creado")
+    list_filter = ("estado", "conflicto_stock", "mp_metodo", "creado")
     search_fields = ("nombre", "email", "referencia", "mp_order_id", "mp_payment_id")
     readonly_fields = (
         "referencia",
@@ -20,6 +20,8 @@ class PedidoAdmin(admin.ModelAdmin):
         "mp_status",
         "mp_status_detail",
         "mp_metodo",
+        "stock_reservado",
+        "reserva_vence",
         "creado",
         "actualizado",
     )

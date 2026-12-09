@@ -9,7 +9,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from tienda.inventario import StockInsuficiente
+
 from . import mercadopago_service as mp
+from . import stock
 from .forms import DatosClienteForm
 from .models import Pedido, PedidoItem
 
@@ -49,6 +52,22 @@ def pagar(request, referencia):
     pedido = get_object_or_404(Pedido, referencia=referencia)
     if pedido.estado == Pedido.Estado.PAGADO:
         return redirect("pagos:resultado", referencia=pedido.referencia)
+    stock.liberar_vencidas()
+    pedido.refresh_from_db()
+    tiene_productos = pedido.items.filter(variante__isnull=False).exists()
+    if tiene_productos and not pedido.stock_reservado:
+        # Se tardó y el apartado venció: intentamos apartar de nuevo.
+        try:
+            stock.reservar(pedido, minutos=settings.TIENDA_RESERVA_MINUTOS)
+        except StockInsuficiente as error:
+            messages.error(
+                request,
+                f"{error} Ajusta tu cesta y vuelve a intentarlo.",
+            )
+            return redirect("pagos:resumen", referencia=pedido.referencia)
+    elif tiene_productos and pedido.reserva_vence:
+        # Le damos el tiempo completo desde que da clic en «Pagar».
+        stock.extender(pedido, minutos=settings.TIENDA_RESERVA_MINUTOS)
     try:
         url_pago = mp.crear_order(pedido)
     except mp.MercadoPagoError as error:

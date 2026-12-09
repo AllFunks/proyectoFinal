@@ -8,11 +8,14 @@ Las vistas no llaman al SDK directamente: usan estas funciones. Así, si un día
 cambias de pasarela o de tipo de checkout, solo tocas este archivo.
 """
 import uuid
+from datetime import timedelta
 
 import mercadopago
 from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
 
+from . import stock
 from .models import Pedido
 
 # Traducción de los estados de una order de Mercado Pago a los del pedido.
@@ -49,6 +52,12 @@ def _url_absoluta(nombre_url, **kwargs):
 def _monto(valor):
     """La API de Orders pide los montos como texto con 2 decimales."""
     return f"{valor:.2f}"
+
+
+def _duracion_iso(delta):
+    """Duración en formato ISO 8601 que pide Mercado Pago, ej. "PT30M"."""
+    minutos = max(1, int(delta.total_seconds() // 60))
+    return f"PT{minutos}M"
 
 
 def crear_order(pedido):
@@ -99,6 +108,15 @@ def crear_order(pedido):
             "payment_method": metodo_pago,
         },
     }
+
+    # Que no se pueda pagar con un apartado vencido: la order caduca junto
+    # con el apartado y la ficha de OXXO/SPEI dura lo que le guardamos las
+    # piezas a un pago en efectivo.
+    if pedido.reserva_vence:
+        datos["expiration_time"] = _duracion_iso(pedido.reserva_vence - timezone.now())
+        datos["config"]["default_payment_due_date"] = (
+            f"PT{settings.TIENDA_RESERVA_EFECTIVO_HORAS}H"
+        )
 
     respuesta = _sdk().order().create(datos)
     if respuesta.get("status") not in (200, 201):
@@ -154,4 +172,4 @@ def sincronizar_order(order_id):
     pedido.mp_metodo = (pago.get("payment_method") or {}).get("type", "") or ""
     pedido.estado = ESTADOS_MP.get(estado_mp, pedido.estado)
     pedido.save()
-    return pedido
+    return stock.al_cambiar_pago(pedido)

@@ -4,7 +4,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("pagos", "0001_initial"),
+        ("pagos", "0002_pedido_conflicto_stock_pedido_reserva_vence_and_more"),
     ]
 
     operations = [

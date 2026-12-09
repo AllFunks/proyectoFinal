@@ -1,0 +1,29 @@
+{% extends "todo/layout.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card border-0 p-4">
+      <h1 class="h3">Tus datos</h1>
+      <p class="text-secondary">Al continuar te apartamos las piezas por {{ minutos_apartado }} minutos mientras pagas.</p>
+      <ul class="list-group list-group-flush mb-3">
+        {% for l in lineas %}
+          <li class="list-group-item d-flex justify-content-between px-0"><span>{{ l.cantidad }} × {{ l.variante }}</span><span>${{ l.subtotal|floatformat:2 }}</span></li>
+        {% endfor %}
+        <li class="list-group-item d-flex justify-content-between px-0 fw-bold"><span>Total</span><span>${{ total|floatformat:2 }} MXN</span></li>
+      </ul>
+      <form method="post">
+        {% csrf_token %}
+        {% for campo in form %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            {{ campo }}
+            {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        <button class="btn btn-primary w-100 py-2" type="submit">Ir a pagar</button>
+      </form>
+      <a class="btn btn-link w-100 mt-2" href="{% url 'cesta:ver' %}">Volver a la cesta</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

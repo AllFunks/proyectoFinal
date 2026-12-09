@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a> ›
+  <a href="{% url 'admin:tienda_producto_changelist' %}">Productos</a> › Inventario físico
+</div>
+{% endblock %}
+{% block content %}
+<style>
+  .inv td, .inv th { padding: 6px 10px; }
+  .mas { color: #2f7a2c; font-weight: 600; } .menos { color: #b94040; font-weight: 600; }
+</style>
+{% if plan %}
+  <h2>Revisa los cambios antes de aplicarlos</h2>
+  <p>{{ plan.cambios|length }} colores/tallas en el archivo · {{ plan.productos_nuevos }} modelos nuevos ·
+     <b>{{ plan.con_diferencia|length }} con cambios</b>. Los que no cambian no se muestran.</p>
+  {% if plan.con_diferencia %}
+  <table class="inv">
+    <thead><tr><th>Fila</th><th>Clave</th><th>Color / talla</th><th>Hoy en tienda</th><th>Contadas</th><th>Apartadas sin pagar</th><th>Quedarán</th><th>Diferencia</th><th>Precio</th></tr></thead>
+    <tbody>
+    {% for c in plan.con_diferencia %}
+      <tr>
+        <td>{{ c.fila }}</td>
+        <td>{{ c.clave }}{% if c.producto_nuevo %} <em>(nuevo)</em>{% endif %}</td>
+        <td>{{ c.color }}{% if c.variante_nueva and not c.producto_nuevo %} <em>(nuevo)</em>{% endif %}</td>
+        <td>{{ c.antes }}</td>
+        <td>{{ c.contadas|default_if_none:"—" }}</td>
+        <td>{{ c.apartadas }}</td>
+        <td>{{ c.despues }}</td>
+        <td class="{% if c.diferencia > 0 %}mas{% elif c.diferencia < 0 %}menos{% endif %}">{% if c.diferencia > 0 %}+{% endif %}{{ c.diferencia }}</td>
+        <td>{% if c.precio_nuevo is not None %}${{ c.precio_antes }} → ${{ c.precio_nuevo }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <form method="post" style="margin-top: 1.5rem">
+    {% csrf_token %}
+    <input type="submit" class="default" name="confirmar" value="Aplicar estos cambios">
+    <a class="button" href="{% url 'admin:tienda_producto_importar' %}" style="margin-left: .5rem">Cancelar</a>
+  </form>
+{% else %}
+<div style="max-width: 48rem">
+  <p>Úsalo para la <b>carga inicial</b> y para tu <b>inventario físico mensual</b>. Una fila por cada color o talla, con estos títulos en la primera fila:</p>
+  <pre>clave | nombre | color | precio | existencias | categoria | descripcion</pre>
+  <ul>
+    <li><b>clave</b> (el modelo) es obligatoria. <b>color</b> puede ser color o talla; vacío = «Único».</li>
+    <li><b>existencias</b> = las piezas que contaste. Las apartadas en pedidos sin pagar se descuentan solas.</li>
+    <li>Para el conteo mensual: da clic en «Descargar inventario (Excel)», cambia la columna existencias por lo que contaste y súbelo aquí.</li>
+    <li>Antes de guardar te mostramos las diferencias. Si una fila tiene error no se aplica nada.</li>
+  </ul>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="submit" class="default" value="Revisar archivo">
+  </form>
+</div>
+{% endif %}
+{% endblock %}
