@@ -45,6 +45,9 @@
           <a class="nav-link active" aria-current="page" href="{% url 'home' %}">Productos</a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" href="{% url 'tienda:catalogo' %}">Tienda</a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" href="#">Novedades</a>
         </li>
         <li class="nav-item dropdown">
@@ -64,6 +67,7 @@
         <input class="form-control search-input me-2" type="search" name="q" value="{{ consulta|default:'' }}" placeholder="Buscar productos" aria-label="Buscar productos">
         <button class="btn btn-light" type="submit">Buscar</button>
       </form>
+      <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'cesta:ver' %}">Cesta{% if cesta_piezas %} <span class="badge text-bg-light">{{ cesta_piezas }}</span>{% endif %}</a>
     </div>
   </div>
 </nav>

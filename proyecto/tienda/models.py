@@ -1,0 +1,176 @@
+from django.conf import settings
+from django.db import models
+from django.db.models import Sum
+from django.urls import reverse
+from django.utils.text import slugify
+
+
+class Categoria(models.Model):
+    nombre = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(max_length=90, unique=True, blank=True)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "categoría"
+
+    def __str__(self):
+        return self.nombre
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.nombre)
+        super().save(*args, **kwargs)
+
+
+class ProductoQuerySet(models.QuerySet):
+    def con_stock(self):
+        """Agrega ``stock_total`` (suma de todos sus colores/tallas) en una sola consulta."""
+        return self.annotate(stock_total=Sum("variantes__stock"))
+
+
+class Producto(models.Model):
+    """Un modelo de la tienda (p. ej. «BI-103 AL»).
+
+    Las piezas NO se guardan aquí sino en sus variantes (cada color o
+    talla), porque así las cuentas en tu inventario físico.
+    """
+
+    clave = models.CharField(
+        "clave / modelo",
+        max_length=40,
+        unique=True,
+        help_text="La clave del modelo como la usas en tu inventario (ej. BI-103 AL).",
+    )
+    nombre = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=170, unique=True, blank=True)
+    categoria = models.ForeignKey(
+        Categoria, null=True, blank=True, on_delete=models.SET_NULL, related_name="productos"
+    )
+    descripcion = models.TextField("descripción", blank=True)
+    precio = models.DecimalField("precio de venta", max_digits=10, decimal_places=2)
+    imagen = models.ImageField(upload_to="productos/", blank=True)
+    activo = models.BooleanField(
+        default=True, help_text="Desmárcalo para ocultar el producto sin borrarlo."
+    )
+    creado = models.DateTimeField(auto_now_add=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    objects = ProductoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["nombre"]
+
+    def __str__(self):
+        return self.nombre if self.nombre == self.clave else f"{self.nombre} ({self.clave})"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.nombre) or slugify(self.clave)
+            slug, n = base, 2
+            while Producto.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug, n = f"{base}-{n}", n + 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("tienda:detalle", kwargs={"slug": self.slug})
+
+    @property
+    def stock(self):
+        if hasattr(self, "stock_total"):
+            return self.stock_total or 0
+        return self.variantes.aggregate(t=Sum("stock"))["t"] or 0
+
+    @property
+    def agotado(self):
+        return self.stock <= 0
+
+    @property
+    def pocas_piezas(self):
+        return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
+
+
+class Variante(models.Model):
+    """Un color o talla de un producto, con sus propias piezas.
+
+    ``stock`` son las piezas que se pueden vender AHORA. Las que alguien
+    apartó en un pedido (mientras paga) ya no cuentan aquí.
+
+    No cambies ``stock`` a mano desde el código: usa ``tienda/inventario.py``,
+    que deja registro en MovimientoInventario y nunca deja que dos clientes
+    compren la misma última pieza.
+    """
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="variantes")
+    nombre = models.CharField(
+        "color / talla", max_length=40, default="Único",
+        help_text="Ej. Negro, Café, M. Usa «Único» si el modelo no tiene opciones.",
+    )
+    sku = models.CharField(
+        "SKU", max_length=60, unique=True, blank=True,
+        help_text="Se llena solo (clave + color) si lo dejas vacío.",
+    )
+    stock = models.PositiveIntegerField("existencias", default=0)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["producto__nombre", "orden", "nombre"]
+        verbose_name = "color / talla"
+        verbose_name_plural = "colores / tallas"
+        constraints = [
+            models.UniqueConstraint(fields=["producto", "nombre"], name="variante_unica_por_producto"),
+            # Última defensa: la base de datos nunca acepta existencias negativas.
+            models.CheckConstraint(condition=models.Q(stock__gte=0), name="variante_stock_no_negativo"),
+        ]
+
+    def __str__(self):
+        if self.nombre.lower() == "único":
+            return self.producto.nombre
+        return f"{self.producto.nombre} · {self.nombre}"
+
+    def save(self, *args, **kwargs):
+        self.nombre = self.nombre.strip().capitalize() or "Único"
+        if not self.sku:
+            self.sku = f"{self.producto.clave}-{self.nombre}".upper().replace(" ", "")[:60]
+        super().save(*args, **kwargs)
+
+    @property
+    def agotado(self):
+        return self.stock <= 0
+
+    @property
+    def pocas_piezas(self):
+        return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
+
+
+class MovimientoInventario(models.Model):
+    """Historial de cada entrada y salida de piezas (como un kardex)."""
+
+    class Tipo(models.TextChoices):
+        ENTRADA = "entrada", "Entrada (llegó mercancía)"
+        SALIDA = "salida", "Salida (merma, muestra, traspaso…)"
+        CONTEO = "conteo", "Ajuste por inventario físico"
+        AJUSTE = "ajuste", "Ajuste manual"
+        IMPORTACION = "importacion", "Carga inicial"
+        RESERVA = "reserva", "Venta en línea (apartado)"
+        LIBERACION = "liberacion", "Regresó: pedido no pagado"
+
+    variante = models.ForeignKey(Variante, on_delete=models.CASCADE, related_name="movimientos")
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    cantidad = models.IntegerField(help_text="Positivo entra, negativo sale.")
+    stock_resultante = models.PositiveIntegerField()
+    nota = models.CharField(max_length=200, blank=True)
+    pedido = models.CharField("pedido", max_length=40, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
+    )
+    creado = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-creado", "-id"]
+        verbose_name = "movimiento de inventario"
+        verbose_name_plural = "movimientos de inventario"
+
+    def __str__(self):
+        signo = "+" if self.cantidad > 0 else ""
+        return f"{self.variante} {signo}{self.cantidad} ({self.get_tipo_display()})"
