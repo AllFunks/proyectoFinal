@@ -178,6 +178,14 @@ class AdminTests(TestCase):
         self.assertEqual(v.stock, 6)
         self.assertEqual(v.movimientos.count(), 2)
 
+    def test_listas_del_admin_abren(self):
+        """Sin depender de las tablas de zonas horarias de MySQL."""
+        v = producto(Negro=2).variantes.get()
+        inventario.reponer(v, 1, usuario=self.admin)
+        for nombre in ("movimientoinventario", "producto", "variante", "categoria"):
+            r = self.client.get(reverse(f"admin:tienda_{nombre}_changelist"))
+            self.assertEqual(r.status_code, 200, nombre)
+
     def test_conteo_con_vista_previa(self):
         producto("BI-55 E", Negro=3)
         archivo = io.BytesIO(excel(["BI-55 E", "", "Negro", "", 1]))

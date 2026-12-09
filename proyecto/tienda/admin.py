@@ -230,7 +230,9 @@ class MovimientoInventarioAdmin(admin.ModelAdmin):
     list_display = ("creado", "variante", "tipo", "cantidad", "stock_resultante", "pedido", "nota", "usuario")
     list_filter = ("tipo", "creado")
     search_fields = ("variante__sku", "variante__producto__clave", "variante__producto__nombre", "pedido", "nota")
-    date_hierarchy = "creado"
+    # Sin date_hierarchy: en MySQL necesita las tablas de zonas horarias, que
+    # no vienen instaladas en Mac ni en PythonAnywhere. El filtro de fecha de
+    # la derecha (Hoy / Últimos 7 días / Este mes) funciona sin ellas.
     autocomplete_fields = ("variante",)
     form = MovimientoForm
 
