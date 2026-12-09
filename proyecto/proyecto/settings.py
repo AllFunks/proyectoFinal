@@ -197,6 +197,10 @@ MAILERS = {
     },
 }
 
+# Autenticación: a dónde mandar al usuario para iniciar sesión y al salir.
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'home'
+LOGOUT_REDIRECT_URL = 'home'
 
 # Mercado Pago (Checkout Pro)
 # Guía paso a paso: docs/pagos-mercadopago.md

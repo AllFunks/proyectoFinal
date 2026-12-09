@@ -67,6 +67,14 @@
         <input class="form-control search-input me-2" type="search" name="q" value="{{ consulta|default:'' }}" placeholder="Buscar productos" aria-label="Buscar productos">
         <button class="btn btn-light" type="submit">Buscar</button>
       </form>
+      {% if user.is_authenticated %}
+        <form class="d-flex ms-lg-3 mt-3 mt-lg-0" method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-light" type="submit">Salir ({{ user.username }})</button>
+        </form>
+      {% else %}
+        <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'login' %}">Entrar</a>
+      {% endif %}
       <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'cesta:ver' %}">Cesta{% if cesta_piezas %} <span class="badge text-bg-light">{{ cesta_piezas }}</span>{% endif %}</a>
     </div>
   </div>

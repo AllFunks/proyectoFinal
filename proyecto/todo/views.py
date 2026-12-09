@@ -1,7 +1,10 @@
-from django.shortcuts import render, redirect
-from .models import Tarea 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
+
 from .forms import TareaForm
-# Create your views here.
+from .models import Tarea
+
 
 def home(request):
     tareas = Tarea.objects.all()
@@ -12,6 +15,8 @@ def home(request):
     context = {'tareas': tareas, 'consulta': consulta}
     return render(request, 'todo/home.html', context)
 
+
+@login_required
 def agregar(request):
     if request.method == "POST":
         form = TareaForm(request.POST)
@@ -19,24 +24,32 @@ def agregar(request):
             form.save()
             return redirect('home')
     else:
-        form = TareaForm() 
+        form = TareaForm()
 
-    context = {'form' : form}
+    context = {'form': form}
     return render(request, 'todo/agregar.html', context)
 
-def eliminar(request, tarea_id):
-    tarea = Tarea.objects.get(id=tarea_id)
-    tarea.delete()
-    return redirect("home")
 
-def editar(request, tarea_id): 
-    tarea= Tarea.objects.get(id=tarea_id)
+@login_required
+@require_http_methods(["GET", "POST"])
+def eliminar(request, tarea_id):
+    tarea = get_object_or_404(Tarea, id=tarea_id)
+    if request.method == "POST":
+        tarea.delete()
+        return redirect("home")
+    # GET: solo muestra la página de confirmación, no borra nada.
+    return render(request, 'todo/eliminar.html', {'tarea': tarea})
+
+
+@login_required
+def editar(request, tarea_id):
+    tarea = get_object_or_404(Tarea, id=tarea_id)
     if request.method == "POST":
         form = TareaForm(request.POST, instance=tarea)
         if form.is_valid():
             form.save()
-            return redirect("home") 
+            return redirect("home")
     else:
         form = TareaForm(instance=tarea)
-    context = {'form': form}
-    return render (request, 'todo/editar.html', context)
+    context = {'form': form, 'tarea': tarea}
+    return render(request, 'todo/editar.html', context)
