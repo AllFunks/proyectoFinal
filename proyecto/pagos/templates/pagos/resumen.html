@@ -1,41 +1,43 @@
 {% extends "todo/layout.html" %}
+{% load tienda_extras %}
+{% block titulo %}Pago · Citadino{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
-    <div class="card border-0 p-4">
-      <h1 class="h3">Resumen de tu pedido</h1>
-      <p class="text-secondary mb-4">{{ pedido.nombre }} · {{ pedido.email }}</p>
-      {% include "pagos/_mensajes.html" %}
-      <ul class="list-group list-group-flush mb-3">
-        {% for item in pedido.items.all %}
-          <li class="list-group-item d-flex justify-content-between px-0">
-            <span>{{ item.cantidad }} × {{ item.titulo }}</span>
-            <span>${{ item.subtotal|floatformat:2 }}</span>
-          </li>
-        {% endfor %}
-        <li class="list-group-item d-flex justify-content-between px-0 fw-bold">
-          <span>Total</span><span>${{ pedido.total|floatformat:2 }} MXN</span>
-        </li>
-      </ul>
-      {% if pedido.conflicto_stock %}
-        <div class="alert alert-warning">Recibimos tu pago, pero la última pieza se vendió antes. Te contactaremos a {{ pedido.email }} para resolverlo.</div>
-      {% elif pedido.stock_reservado and pedido.reserva_vence and pedido.estado != "pagado" %}
-        <p class="small text-secondary">Tus piezas están apartadas hasta las {{ pedido.reserva_vence|time:"H:i" }}.</p>
+{% include "cesta/_pasos.html" with paso=3 %}
+<div class="ct-compra">
+  <div class="ct-compra-principal ct-panel">
+    <h1 style="margin: 0 0 6px">Pago</h1>
+    {% include "pagos/_mensajes.html" %}
+    {% if pedido.conflicto_stock %}
+      <div class="alert alert-warning">Recibimos tu pago, pero la última pieza se vendió antes. Te contactaremos a {{ pedido.email }} para resolverlo.</div>
+    {% elif pedido.estado == "pagado" %}
+      <div class="alert alert-success">Este pedido ya está pagado. ¡Gracias!</div>
+    {% else %}
+      <p class="ct-nota" style="margin: 0 0 24px; line-height: 1.6">Al dar clic te llevamos a Mercado Pago para que pagues de forma segura. Tus datos de tarjeta nunca pasan por nuestra tienda.</p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; font-size: 14px">
+        <div style="border: 1px solid var(--borde); padding: 14px"><strong>Tarjeta</strong><br><span class="text-secondary">Crédito o débito</span></div>
+        <div style="border: 1px solid var(--borde); padding: 14px"><strong>Meses</strong><br><span class="text-secondary">Con tarjetas participantes</span></div>
+        <div style="border: 1px solid var(--borde); padding: 14px"><strong>OXXO</strong><br><span class="text-secondary">Pago en efectivo</span></div>
+        <div style="border: 1px solid var(--borde); padding: 14px"><strong>SPEI</strong><br><span class="text-secondary">Transferencia</span></div>
+      </div>
+      {% if pedido.stock_reservado and pedido.reserva_vence %}
+        <p class="ct-ayuda">Tus piezas están apartadas hasta las {{ pedido.reserva_vence|time:"H:i" }}.</p>
       {% endif %}
-      {% if pedido.estado == "pagado" %}
-        <div class="alert alert-success">Este pedido ya está pagado. ¡Gracias!</div>
-      {% else %}
-        <form method="post" action="{% url 'pagos:pagar' pedido.referencia %}">
-          {% csrf_token %}
-          <button class="btn btn-primary w-100 py-2" type="submit">Pagar con Mercado Pago</button>
-        </form>
-        <p class="small text-secondary mt-3 mb-0">
-          Paga con tarjeta de crédito o débito, meses sin intereses, efectivo en OXXO
-          y otras tiendas, transferencia SPEI o tu saldo de Mercado Pago.
-          Tus datos de tarjeta los recibe Mercado Pago, nunca nuestra tienda.
-        </p>
-      {% endif %}
-    </div>
+      <form method="post" action="{% url 'pagos:pagar' pedido.referencia %}">
+        {% csrf_token %}
+        <button class="ct-btn ct-btn-ancho" type="submit">Pagar con Mercado Pago</button>
+      </form>
+    {% endif %}
   </div>
+  <aside class="ct-compra-resumen">
+    <h2>Tu pedido</h2>
+    {% for item in pedido.items.all %}
+      <div class="ct-fila"><span>{{ item.titulo }} × {{ item.cantidad }}</span><span>${{ item.subtotal|pesos }}</span></div>
+    {% endfor %}
+    <div class="ct-fila-total ct-fila"><span>Total</span><span>${{ pedido.total|pesos }} MXN</span></div>
+    <div class="ct-ayuda" style="margin-top: 8px; line-height: 1.6">
+      <strong style="color: var(--marino)">{{ pedido.nombre }}</strong><br>{{ pedido.email }}{% if pedido.telefono %} · {{ pedido.telefono }}{% endif %}
+      {% if pedido.calle %}<br>{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}<br>{{ pedido.colonia }}, {{ pedido.cp }}<br>{{ pedido.ciudad }}, {{ pedido.estado_envio }}{% endif %}
+    </div>
+  </aside>
 </div>
 {% endblock %}

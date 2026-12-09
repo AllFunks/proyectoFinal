@@ -7,8 +7,20 @@ from django.urls import reverse
 from pagos.models import Pedido
 from tienda import inventario
 from tienda.inventario import StockInsuficiente
-from tienda.models import Producto, Variante
+from tienda.models import CodigoPostal, Producto, Variante
 
+
+
+DATOS_ENVIO = {
+    "nombre": "Ana",
+    "email": "ana@example.com",
+    "telefono": "5512345678",
+    "calle": "Av. Siempre Viva 123",
+    "cp": "06700",
+    "colonia": "Roma Norte",
+    "ciudad": "Cuauhtémoc",
+    "estado_envio": "Ciudad de México",
+}
 
 class CestaTests(TestCase):
     def setUp(self):
@@ -73,7 +85,7 @@ class CestaTests(TestCase):
     def test_confirmar_crea_pedido_y_aparta(self):
         self.agregar(2)
         self.agregar(1, self.cafe)
-        r = self.client.post(reverse("cesta:confirmar"), {"nombre": "Ana", "email": "ana@example.com"})
+        r = self.client.post(reverse("cesta:confirmar"), DATOS_ENVIO)
         pedido = Pedido.objects.get()
         self.assertRedirects(r, reverse("pagos:resumen", args=[pedido.referencia]))
         self.assertTrue(pedido.stock_reservado)
@@ -87,6 +99,53 @@ class CestaTests(TestCase):
     def test_confirmar_sin_stock_no_crea_pedido(self):
         self.agregar(2)
         with mock.patch("cesta.views.stock.reservar", side_effect=StockInsuficiente(self.v, 2, 1)):
-            r = self.client.post(reverse("cesta:confirmar"), {"nombre": "Ana", "email": "ana@example.com"})
+            r = self.client.post(reverse("cesta:confirmar"), DATOS_ENVIO)
         self.assertRedirects(r, reverse("cesta:ver"))
         self.assertFalse(Pedido.objects.exists())
+
+
+class DireccionYCodigoPostalTests(TestCase):
+    def setUp(self):
+        self.p = Producto.objects.create(clave="CP-1", nombre="Tarjetero", precio=Decimal("300"))
+        self.v = Variante.objects.create(producto=self.p, nombre="Único", stock=3)
+        self.client.post(reverse("cesta:agregar"), {"variante": self.v.pk, "cantidad": 1})
+
+    def test_confirmar_guarda_direccion(self):
+        self.client.post(reverse("cesta:confirmar"), {**DATOS_ENVIO, "interior": "4B"})
+        pedido = Pedido.objects.get()
+        self.assertEqual((pedido.cp, pedido.colonia, pedido.estado_envio, pedido.interior), ("06700", "Roma Norte", "Ciudad de México", "4B"))
+
+    def test_confirmar_exige_direccion(self):
+        r = self.client.post(reverse("cesta:confirmar"), {"nombre": "Ana", "email": "ana@example.com"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Pedido.objects.exists())
+        self.assertContains(r, "Datos de envío")
+
+    def test_cp_invalido(self):
+        r = self.client.post(reverse("cesta:confirmar"), {**DATOS_ENVIO, "cp": "123"})
+        self.assertContains(r, "5 números")
+        self.assertFalse(Pedido.objects.exists())
+
+    def test_consulta_cp(self):
+        CodigoPostal.objects.create(cp="64000", colonia="Centro", municipio="Monterrey", ciudad="Monterrey", estado="Nuevo León")
+        CodigoPostal.objects.create(cp="64000", colonia="Obispado", municipio="Monterrey", ciudad="Monterrey", estado="Nuevo León")
+        datos = self.client.get(reverse("cesta:codigo_postal", args=["64000"])).json()
+        self.assertEqual(datos, {"encontrado": True, "colonias": ["Centro", "Obispado"], "ciudad": "Monterrey", "estado": "Nuevo León"})
+        self.assertEqual(self.client.get(reverse("cesta:codigo_postal", args=["99999"])).json(), {"encontrado": False})
+
+    def test_importar_cp(self):
+        import tempfile, os
+        from django.core.management import call_command
+        contenido = (
+            "El Catálogo Nacional de Códigos Postales...\n"
+            "d_codigo|d_asenta|d_tipo_asenta|D_mnpio|d_estado|d_ciudad|d_CP|c_estado|c_oficina|c_CP|c_tipo_asenta|c_mnpio|id_asenta_cpcons|d_zona|c_cve_ciudad\n"
+            "06700|Roma Norte|Colonia|Cuauhtémoc|Ciudad de México|Ciudad de México|06001|09|06001||09|015|0001|Urbano|01\n"
+            "06700|Roma Norte|Colonia|Cuauhtémoc|Ciudad de México|Ciudad de México|06001|09|06001||09|015|0001|Urbano|01\n"
+        )
+        with tempfile.NamedTemporaryFile("w", encoding="latin-1", suffix=".txt", delete=False) as f:
+            f.write(contenido)
+        try:
+            call_command("importar_cp", f.name, stdout=open(os.devnull, "w"))
+        finally:
+            os.remove(f.name)
+        self.assertEqual(list(CodigoPostal.objects.values_list("cp", "colonia", "estado")), [("06700", "Roma Norte", "Ciudad de México")])

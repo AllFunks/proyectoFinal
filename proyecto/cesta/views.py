@@ -1,15 +1,16 @@
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from pagos import stock
-from pagos.forms import DatosClienteForm
+from pagos.forms import DatosEnvioForm
 from pagos.models import Pedido, PedidoItem
 from tienda.inventario import StockInsuficiente
-from tienda.models import Variante
+from tienda.models import CodigoPostal, Variante
 
 from .cesta import Cesta
 
@@ -103,7 +104,7 @@ def confirmar(request):
             messages.warning(request, aviso)
         return redirect("cesta:ver")
 
-    form = DatosClienteForm(request.POST or None)
+    form = DatosEnvioForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
@@ -135,4 +136,22 @@ def confirmar(request):
             "total": Cesta.total(lineas),
             "minutos_apartado": settings.TIENDA_RESERVA_MINUTOS,
         },
+    )
+
+
+def codigo_postal(request, cp):
+    """Colonias, ciudad y estado de un código postal (para llenar el formulario solo)."""
+    filas = list(
+        CodigoPostal.objects.filter(cp=cp).values_list("colonia", "municipio", "ciudad", "estado")
+    )
+    if not filas:
+        return JsonResponse({"encontrado": False})
+    _, municipio, ciudad, estado = filas[0]
+    return JsonResponse(
+        {
+            "encontrado": True,
+            "colonias": sorted({f[0] for f in filas}),
+            "ciudad": ciudad or municipio,
+            "estado": estado,
+        }
     )

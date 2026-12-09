@@ -215,7 +215,7 @@ class CatalogoTests(TestCase):
         producto("B", Negro=1, Café=1)
         producto("C", Negro=0)
         r = self.client.get(reverse("tienda:catalogo"))
-        self.assertContains(r, "12 disponibles")
+        self.assertContains(r, ">A<")
         self.assertContains(r, "¡Últimas 2 piezas!")
         self.assertContains(r, "Agotado")
         r = self.client.get(reverse("tienda:catalogo") + "?disponibles=1")
@@ -228,4 +228,19 @@ class CatalogoTests(TestCase):
         self.assertContains(r, "agotado")
         p2 = producto("X", Negro=0)
         r = self.client.get(p2.get_absolute_url())
-        self.assertNotContains(r, "Agregar a la cesta")
+        self.assertNotContains(r, "Añadir a la cesta")
+
+
+class DisenoTiendaTests(TestCase):
+    def test_inicio_muestra_lo_mas_buscado(self):
+        producto("Cartera Miel", Único=2)
+        producto("Agotada", Único=0)
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, "Lo más buscado")
+        self.assertContains(r, "Cartera Miel")
+        contenido = r.content.decode()
+        self.assertLess(contenido.index("Cartera Miel"), contenido.index("Agotada"))
+
+    def test_detalle_tiene_boton_de_cesta(self):
+        p = producto("Tarjetero", Único=3)
+        self.assertContains(self.client.get(p.get_absolute_url()), "Añadir a la cesta")

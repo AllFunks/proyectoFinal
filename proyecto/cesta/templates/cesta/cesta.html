@@ -1,52 +1,57 @@
 {% extends "todo/layout.html" %}
+{% load tienda_extras %}
+{% block titulo %}Tu cesta · Citadino{% endblock %}
 {% block content %}
-<style>
-  .cesta-qty .btn { width: 2.25rem; }
-  .cesta-qty .num { min-width: 2.5rem; text-align: center; font-weight: 600; }
-  .cesta-foto { width: 72px; aspect-ratio: 4 / 5; object-fit: cover; background: #ece6da; border-radius: .5rem; }
-</style>
-<h1 class="mb-4">Tu cesta</h1>
-{% include "pagos/_mensajes.html" %}
 {% if lineas %}
-<div class="row g-4">
-  <div class="col-lg-8">
-    <div class="card border-0 p-3">
+  {% include "cesta/_pasos.html" with paso=1 %}
+  <h1 style="margin: 0 0 24px">Tu cesta</h1>
+  {% include "pagos/_mensajes.html" %}
+  <div class="ct-compra">
+    <div class="ct-compra-principal">
+      <div class="ct-cesta-encabezado" aria-hidden="true"><span>Producto</span><span style="text-align: center">Cantidad</span><span style="text-align: right">Total</span></div>
       {% for l in lineas %}
-        <div class="d-flex align-items-center gap-3 py-3 {% if not forloop.last %}border-bottom{% endif %}">
-          {% if l.producto.imagen %}<img class="cesta-foto" src="{{ l.producto.imagen.url }}" alt="">{% else %}<div class="cesta-foto"></div>{% endif %}
-          <div class="flex-grow-1">
-            <a class="fw-semibold text-reset text-decoration-none" href="{{ l.producto.get_absolute_url }}">{{ l.producto.nombre }}</a>
-            {% if l.variante.nombre != "Único" %}<div class="small">{{ l.variante.nombre }}</div>{% endif %}
-            <div class="small text-secondary">${{ l.producto.precio|floatformat:2 }} c/u</div>
-            {% if l.en_maximo %}<div class="small text-warning-emphasis">Máximo disponible ({{ l.variante.stock }})</div>{% endif %}
+        <div class="ct-cesta-linea">
+          <div class="ct-cesta-producto">
+            <a class="ct-foto" href="{{ l.producto.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+              {% if l.producto.imagen %}<img src="{{ l.producto.imagen.url }}" alt="">{% endif %}
+            </a>
+            <div>
+              <a class="ct-cesta-nombre" href="{{ l.producto.get_absolute_url }}">{{ l.producto.nombre }}</a>
+              <div class="ct-cesta-detalle">${{ l.producto.precio|pesos }}{% if l.variante.nombre != "Único" %} · {{ l.variante.nombre }}{% endif %}</div>
+              {% if l.en_maximo %}<div class="ct-cesta-detalle" style="color: #7A4F00">Máximo disponible ({{ l.variante.stock }})</div>{% endif %}
+            </div>
           </div>
-          <form method="post" action="{% url 'cesta:actualizar' l.variante.pk %}" class="cesta-qty d-flex align-items-center">
-            {% csrf_token %}
-            <button class="btn btn-outline-primary btn-sm" name="accion" value="restar" aria-label="Quitar una pieza">−</button>
-            <span class="num">{{ l.cantidad }}</span>
-            <button class="btn btn-outline-primary btn-sm" name="accion" value="sumar" aria-label="Agregar una pieza" {% if l.en_maximo %}disabled{% endif %}>+</button>
-          </form>
-          <div class="text-end" style="min-width: 6.5rem">
-            <div class="fw-semibold">${{ l.subtotal|floatformat:2 }}</div>
+          <div class="ct-cesta-cantidad">
+            <form method="post" action="{% url 'cesta:actualizar' l.variante.pk %}" class="ct-cantidad">
+              {% csrf_token %}
+              <button name="accion" value="restar" aria-label="{% if l.cantidad == 1 %}Eliminar {{ l.producto.nombre }}{% else %}Restar una pieza de {{ l.producto.nombre }}{% endif %}">−</button>
+              <span class="ct-num" aria-label="Cantidad">{{ l.cantidad }}</span>
+              <button name="accion" value="sumar" aria-label="Sumar una pieza de {{ l.producto.nombre }}" {% if l.en_maximo %}disabled{% endif %}>+</button>
+            </form>
             <form method="post" action="{% url 'cesta:actualizar' l.variante.pk %}">
               {% csrf_token %}
-              <button class="btn btn-link btn-sm text-danger p-0" name="accion" value="eliminar">Eliminar</button>
+              <button class="ct-enlace" name="accion" value="eliminar">Eliminar</button>
             </form>
           </div>
+          <div class="ct-cesta-total">${{ l.subtotal|pesos }}</div>
         </div>
       {% endfor %}
     </div>
+    <aside class="ct-compra-resumen">
+      <h2>Resumen</h2>
+      <div class="ct-fila"><span>Subtotal</span><span>${{ total|pesos }}</span></div>
+      <div class="ct-fila-total ct-fila"><span>Total</span><span>${{ total|pesos }} MXN</span></div>
+      <div class="ct-ayuda">Precios con IVA incluido.</div>
+      <a class="ct-btn ct-btn-ancho" href="{% url 'cesta:confirmar' %}" style="margin-top: 8px">Continuar con el envío</a>
+      <a class="ct-btn-borde ct-btn-ancho" href="{% url 'tienda:catalogo' %}">Seguir comprando</a>
+    </aside>
   </div>
-  <div class="col-lg-4">
-    <div class="card border-0 p-4">
-      <div class="d-flex justify-content-between fs-5 fw-semibold mb-3"><span>Total</span><span>${{ total|floatformat:2 }} MXN</span></div>
-      <a class="btn btn-primary w-100 py-2" href="{% url 'cesta:confirmar' %}">Continuar con la compra</a>
-      <a class="btn btn-link w-100 mt-2" href="{% url 'tienda:catalogo' %}">Seguir comprando</a>
-    </div>
-  </div>
-</div>
 {% else %}
-  <p class="text-secondary">Tu cesta está vacía.</p>
-  <a class="btn btn-primary" href="{% url 'tienda:catalogo' %}">Ir a la tienda</a>
+  {% include "pagos/_mensajes.html" %}
+  <div class="ct-cesta-vacia">
+    <h1 style="margin: 0">Cesta</h1>
+    <p style="margin: 0; color: var(--gris-oscuro)">Tu cesta está vacía.</p>
+    <a class="ct-btn-borde" href="{% url 'tienda:catalogo' %}">Seguir comprando</a>
+  </div>
 {% endif %}
 {% endblock %}

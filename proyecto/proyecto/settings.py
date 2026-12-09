@@ -67,6 +67,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'cesta.context_processors.cesta',
+                'tienda.context_processors.menu',
             ],
         },
     },
@@ -182,6 +183,8 @@ TIENDA_RESERVA_MINUTOS = int(os.environ.get('TIENDA_RESERVA_MINUTOS', '30'))
 TIENDA_RESERVA_EFECTIVO_HORAS = int(os.environ.get('TIENDA_RESERVA_EFECTIVO_HORAS', '72'))
 # A partir de cuántas piezas se muestra «¡Quedan pocas!».
 TIENDA_AVISO_POCAS_PIEZAS = int(os.environ.get('TIENDA_AVISO_POCAS_PIEZAS', '3'))
+# Video de fondo de la portada (URL de un .mp4 corto, sin sonido). Vacío = animación de muestra.
+TIENDA_VIDEO_PORTADA = os.environ.get('TIENDA_VIDEO_PORTADA', '')
 
 
 # Email
@@ -200,7 +203,7 @@ MAILERS = {
 # Autenticación: a dónde mandar al usuario para iniciar sesión y al salir.
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
-LOGOUT_REDIRECT_URL = 'home'
+LOGOUT_REDIRECT_URL = 'inicio'
 
 # Mercado Pago (Checkout Pro)
 # Guía paso a paso: docs/pagos-mercadopago.md

@@ -1,92 +1,93 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Citadino Leather Shop</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-    <style>
-        :root { --navy: #08122b; --navy-soft: #111d3b; --gold: #d9b675; --gold-light: #f1d49c; --ivory: #f7f4ed; --ink: #172038; }
-        body { min-height: 100vh; background: radial-gradient(circle at top right, #fffdf8, var(--ivory) 42%); color: var(--ink); font-family: "Montserrat", Arial, sans-serif; }
-        .navbar { background: linear-gradient(100deg, #060d20, var(--navy-soft)) !important; border-bottom: 1px solid rgba(217, 182, 117, .38); }
-        .navbar-brand { display: flex; align-items: center; color: #fff !important; line-height: 1; }
-        .brand-logo { display: block; width: 128px; height: 80px; border-radius: 50%; object-fit: cover; object-position: center; }
-        .nav-link { color: rgba(255, 255, 255, .78) !important; }
-        .nav-link:hover, .nav-link.active { color: var(--gold-light) !important; }
-        .search-input { border: 0; min-width: 210px; }
-        .btn-primary { --bs-btn-bg: var(--navy); --bs-btn-border-color: var(--navy); --bs-btn-hover-bg: var(--navy-soft); --bs-btn-hover-border-color: var(--navy-soft); font-weight: 600; }
-        .btn-light { --bs-btn-color: var(--navy); --bs-btn-bg: var(--gold-light); --bs-btn-border-color: var(--gold-light); --bs-btn-hover-color: var(--navy); --bs-btn-hover-bg: #fff0c9; --bs-btn-hover-border-color: #fff0c9; }
-        .card { border-radius: 1rem; box-shadow: 0 .75rem 2rem rgba(8, 18, 43, .08) !important; }
-        .list-group-item { background: transparent; }
-        .list-group-item:hover { background: #fffcf6; }
-        h1, h2, h3, .h1, .h2, .h3 { color: var(--navy); font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; letter-spacing: .01em; }
-        .text-secondary { color: #66708a !important; }
-        .form-control:focus { border-color: var(--gold); box-shadow: 0 0 0 .25rem rgba(217, 182, 117, .22); }
-        .btn-outline-primary { --bs-btn-color: var(--navy); --bs-btn-border-color: var(--navy); --bs-btn-hover-bg: var(--navy); --bs-btn-hover-border-color: var(--navy); }
-        .btn-outline-danger { --bs-btn-color: #9f2b2b; --bs-btn-border-color: #b94040; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block titulo %}Citadino · Accesorios de piel hechos en México{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+  {# Bootstrap se queda para las páginas que todavía lo usan (pagos, tareas). #}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link href="{% static 'tienda/css/citadino.css' %}" rel="stylesheet">
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
-  <div class="container">
-    <a class="navbar-brand" href="{% url 'home' %}">
-      <img class="brand-logo" src="{% static 'todo/images/citadino-logo-centrado.jpeg' %}" alt="Logo Citadino: Quality Leather, Made in Mexico">
-    </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="navbarSupportedContent">
-      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-        <li class="nav-item">
-          <a class="nav-link active" aria-current="page" href="{% url 'home' %}">Productos</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="{% url 'tienda:catalogo' %}">Tienda</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="#">Novedades</a>
-        </li>
-        <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Nosotros
-          </a>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="#">Contacto</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="#">Sucursales</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="#">Historia</a></li>
-          </ul>
-        </li>
-      </ul>
-      <form class="d-flex mt-3 mt-lg-0" role="search" method="get" action="{% url 'home' %}">
-        <input class="form-control search-input me-2" type="search" name="q" value="{{ consulta|default:'' }}" placeholder="Buscar productos" aria-label="Buscar productos">
-        <button class="btn btn-light" type="submit">Buscar</button>
-      </form>
+  <div class="ct-aviso">Paga con tarjeta, meses, OXXO o SPEI con Mercado Pago · Envíos a todo México</div>
+
+  <header class="ct-header">
+    <div class="ct-contenedor ct-header-fila">
+      <a class="ct-logo" href="{% url 'inicio' %}">
+        <img src="{% static 'todo/images/citadino-logo-centrado.jpeg' %}" alt="Citadino, Quality Leather, Made in Mexico. Ir al inicio">
+      </a>
+      <nav aria-label="Principal" style="flex: 1 1 auto">
+        <ul class="ct-menu">
+          {% for c in menu_categorias %}
+            <li><a href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}" {% if request.GET.categoria == c.slug %}aria-current="page"{% endif %}>{{ c.nombre }}</a></li>
+          {% empty %}
+            <li><a href="{% url 'tienda:catalogo' %}">Tienda</a></li>
+          {% endfor %}
+          <li><a href="{% url 'inicio' %}#historia">Nuestra historia</a></li>
+        </ul>
+      </nav>
+      <div class="ct-iconos">
+        <button type="button" class="ct-icono" data-abrir-busqueda aria-controls="ct-busqueda" aria-expanded="false" aria-label="Buscar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+        <a class="ct-icono" href="{% url 'cesta:ver' %}" aria-label="Cesta, {{ cesta_piezas|default:0 }} pieza{{ cesta_piezas|pluralize }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
+          {% if cesta_piezas %}<span class="ct-badge" aria-hidden="true">{{ cesta_piezas }}</span>{% endif %}
+        </a>
+      </div>
+    </div>
+
+    <div class="ct-busqueda" id="ct-busqueda" hidden>
+      <div class="ct-busqueda-franja">
+        <div class="ct-contenedor">
+          <form class="ct-busqueda-form" role="search" method="get" action="{% url 'tienda:catalogo' %}">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <label class="ct-oculto" for="ct-q">Buscar productos</label>
+            <input id="ct-q" type="search" name="q" value="{{ consulta|default:'' }}" placeholder="Buscar…" autocomplete="off">
+            <button type="button" class="ct-icono" style="color: var(--marino)" data-cerrar-busqueda aria-label="Cerrar búsqueda">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </form>
+          <div class="ct-busqueda-populares">
+            <span>BÚSQUEDAS POPULARES</span>
+            {% for c in menu_categorias %}<a href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}">{{ c.nombre }}</a>{% endfor %}
+            <a href="{% url 'tienda:catalogo' %}?disponibles=1">Disponibles hoy</a>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="ct-velo" data-cerrar-busqueda aria-label="Cerrar búsqueda" tabindex="-1"></button>
+    </div>
+  </header>
+
+  {% block pagina %}
+  <main class="ct-contenedor ct-main">
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <footer class="ct-pie">
+    <div class="ct-contenedor ct-pie-fila">
+      <div><strong style="font-size: 16px; letter-spacing: .2em">Citadino</strong><span>Quality Leather · Made in Mexico</span></div>
+      <div><strong>Tienda</strong><a href="{% url 'tienda:catalogo' %}">Todos los productos</a><a href="{% url 'cesta:ver' %}">Tu cesta</a></div>
+      <div><strong>Ayuda</strong><a href="{% url 'inicio' %}#historia">Nuestra historia</a><span>Envíos a todo México</span></div>
+      <div><strong>Pagos</strong><span>Tarjeta, meses, OXXO, SPEI y saldo de Mercado Pago</span></div>
+    </div>
+    <div class="ct-contenedor ct-pie-acceso">
       {% if user.is_authenticated %}
-        <form class="d-flex ms-lg-3 mt-3 mt-lg-0" method="post" action="{% url 'logout' %}">
+        <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}
-          <button class="btn btn-outline-light" type="submit">Salir ({{ user.username }})</button>
+          <button type="submit">Salir ({{ user.username }})</button>
         </form>
       {% else %}
-        <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'login' %}">Entrar</a>
+        <a href="{% url 'login' %}">Entrar</a>
       {% endif %}
-      <a class="btn btn-outline-light ms-lg-3 mt-3 mt-lg-0" href="{% url 'cesta:ver' %}">Cesta{% if cesta_piezas %} <span class="badge text-bg-light">{{ cesta_piezas }}</span>{% endif %}</a>
     </div>
-  </div>
-</nav>
+  </footer>
 
-    <main class="container py-5">
-    {% block content %}
-
-    {% endblock %}
-    </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
-    
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+  <script src="{% static 'tienda/js/citadino.js' %}"></script>
 </body>
 </html>

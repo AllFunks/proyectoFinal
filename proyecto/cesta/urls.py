@@ -9,4 +9,5 @@ urlpatterns = [
     path("agregar/", views.agregar, name="agregar"),
     path("actualizar/<int:variante_id>/", views.actualizar, name="actualizar"),
     path("confirmar/", views.confirmar, name="confirmar"),
+    path("cp/<str:cp>/", views.codigo_postal, name="codigo_postal"),
 ]

@@ -24,6 +24,15 @@ class Pedido(models.Model):
     referencia = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     nombre = models.CharField(max_length=120)
     email = models.EmailField()
+    telefono = models.CharField("teléfono", max_length=20, blank=True)
+    # Dirección de envío (vacía en pedidos hechos antes de que existiera).
+    calle = models.CharField("calle y número", max_length=200, blank=True)
+    interior = models.CharField("interior / depto.", max_length=60, blank=True)
+    cp = models.CharField("código postal", max_length=5, blank=True)
+    colonia = models.CharField(max_length=120, blank=True)
+    ciudad = models.CharField("ciudad / municipio", max_length=120, blank=True)
+    estado_envio = models.CharField("estado", max_length=60, blank=True)
+    referencias = models.CharField("referencias para el repartidor", max_length=200, blank=True)
     estado = models.CharField(
         max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
     )
