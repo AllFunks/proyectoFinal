@@ -1,5 +1,9 @@
 """Todo lo que habla con Mercado Pago vive aquí.
 
+Usamos Checkout Pro con la **API de Orders** (la recomendada por Mercado Pago;
+la API de Preferences quedó como "legacy").
+https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-orders/overview
+
 Las vistas no llaman al SDK directamente: usan estas funciones. Así, si un día
 cambias de pasarela o de tipo de checkout, solo tocas este archivo.
 """
@@ -14,15 +18,15 @@ from django.utils import timezone
 from . import stock
 from .models import Pedido
 
-# Traducción de los estados de Mercado Pago a los estados del pedido.
-# https://www.mercadopago.com.mx/developers/es/docs/checkout-pro/payment-notifications
+# Traducción de los estados de una order de Mercado Pago a los del pedido.
+# https://www.mercadopago.com.mx/developers/es/docs/checkout-pro-orders/payment-management/status/order-status
 ESTADOS_MP = {
-    "approved": Pedido.Estado.PAGADO,
-    "authorized": Pedido.Estado.EN_PROCESO,
-    "pending": Pedido.Estado.PENDIENTE,  # p. ej. ficha de OXXO aún sin pagar
-    "in_process": Pedido.Estado.EN_PROCESO,  # pago en revisión
-    "in_mediation": Pedido.Estado.EN_PROCESO,
-    "rejected": Pedido.Estado.RECHAZADO,
+    "created": Pedido.Estado.PENDIENTE,  # aún no paga (o ficha de OXXO sin pagar)
+    "action_required": Pedido.Estado.PENDIENTE,
+    "processing": Pedido.Estado.EN_PROCESO,  # en revisión
+    "processed": Pedido.Estado.PAGADO,
+    "failed": Pedido.Estado.RECHAZADO,
+    "canceled": Pedido.Estado.CANCELADO,  # cancelada o vencida
     "cancelled": Pedido.Estado.CANCELADO,
     "refunded": Pedido.Estado.REEMBOLSADO,
     "charged_back": Pedido.Estado.REEMBOLSADO,
@@ -45,21 +49,26 @@ def _url_absoluta(nombre_url, **kwargs):
     return settings.SITE_URL.rstrip("/") + reverse(nombre_url, kwargs=kwargs)
 
 
-def _fecha_mp(fecha):
-    """Formato de fecha que pide Mercado Pago: 2026-12-06T18:30:00.000-06:00"""
-    return timezone.localtime(fecha).isoformat(timespec="milliseconds")
+def _monto(valor):
+    """La API de Orders pide los montos como texto con 2 decimales."""
+    return f"{valor:.2f}"
 
 
-def crear_preferencia(pedido):
-    """Crea la "preferencia" de pago (el ticket que Mercado Pago le muestra al
-    cliente) y devuelve la URL a la que hay que mandarlo."""
+def _duracion_iso(delta):
+    """Duración en formato ISO 8601 que pide Mercado Pago, ej. "PT30M"."""
+    minutos = max(1, int(delta.total_seconds() // 60))
+    return f"PT{minutos}M"
+
+
+def crear_order(pedido):
+    """Crea la order de pago en Mercado Pago y devuelve la URL (checkout_url)
+    a la que hay que mandar al cliente para que pague."""
     items = [
         {
-            "id": str(item.pk),
+            "external_code": str(item.pk),
             "title": item.titulo,
             "quantity": item.cantidad,
-            "unit_price": float(item.precio_unitario),
-            "currency_id": "MXN",
+            "unit_price": _monto(item.precio_unitario),
         }
         for item in pedido.items.all()
     ]
@@ -67,89 +76,100 @@ def crear_preferencia(pedido):
         raise MercadoPagoError("El pedido no tiene artículos.")
 
     ref = str(pedido.referencia)
+    url_resultado = _url_absoluta("pagos:resultado", referencia=ref)
+    online = {
+        "success_url": url_resultado,
+        "pending_url": url_resultado,
+        "failure_url": url_resultado,
+    }
+    # Mercado Pago solo regresa solo al cliente (auto_return) si el sitio está
+    # en internet con https. En localhost el cliente regresa con el botón
+    # "Volver a la tienda".
+    if settings.SITE_URL.startswith("https://"):
+        online["auto_return"] = "approved"
+
+    metodo_pago = {"max_installments": settings.MERCADOPAGO_MAX_MENSUALIDADES}
+    if settings.MERCADOPAGO_EXCLUIR_TIPOS:
+        # Ej. ["ticket"] quita efectivo/OXXO, ["bank_transfer"] quita SPEI.
+        metodo_pago["not_allowed_types"] = settings.MERCADOPAGO_EXCLUIR_TIPOS
+
     datos = {
-        "items": items,
-        "payer": {"name": pedido.nombre, "email": pedido.email},
-        # Con esto ligamos el pago de Mercado Pago con nuestro pedido.
+        "type": "online",
+        "processing_mode": "manual",
+        "total_amount": _monto(pedido.total),
+        # Con esto ligamos la order de Mercado Pago con nuestro pedido.
         "external_reference": ref,
-        "statement_descriptor": "CITADINO",
-        "back_urls": {
-            "success": _url_absoluta("pagos:resultado", referencia=ref),
-            "pending": _url_absoluta("pagos:resultado", referencia=ref),
-            "failure": _url_absoluta("pagos:resultado", referencia=ref),
-        },
-        "payment_methods": {
-            # Meses sin intereses: hasta cuántas mensualidades ofrecer.
-            "installments": settings.MERCADOPAGO_MAX_MENSUALIDADES,
-            # Ej. ["ticket"] para quitar efectivo/OXXO, ["bank_transfer"] para SPEI.
-            "excluded_payment_types": [
-                {"id": t} for t in settings.MERCADOPAGO_EXCLUIR_TIPOS
-            ],
+        "description": "Compra en Citadino",
+        "payer": {"email": pedido.email, "first_name": pedido.nombre},
+        "items": items,
+        "config": {
+            "statement_descriptor": "CITADINO",
+            "online": online,
+            "payment_method": metodo_pago,
         },
     }
 
-    # Que no se pueda pagar con un apartado vencido: el link de pago caduca
-    # junto con el apartado y la ficha de OXXO/SPEI dura lo mismo que le
-    # guardamos las piezas.
+    # Que no se pueda pagar con un apartado vencido: la order caduca junto
+    # con el apartado y la ficha de OXXO/SPEI dura lo que le guardamos las
+    # piezas a un pago en efectivo.
     if pedido.reserva_vence:
-        datos["expires"] = True
-        datos["expiration_date_to"] = _fecha_mp(pedido.reserva_vence)
-        datos["date_of_expiration"] = _fecha_mp(
-            timezone.now() + timedelta(hours=settings.TIENDA_RESERVA_EFECTIVO_HORAS)
+        datos["expiration_time"] = _duracion_iso(pedido.reserva_vence - timezone.now())
+        datos["config"]["default_payment_due_date"] = (
+            f"PT{settings.TIENDA_RESERVA_EFECTIVO_HORAS}H"
         )
 
-    # Mercado Pago solo regresa solo al cliente (auto_return) y solo puede
-    # avisarnos (notification_url) si el sitio está en internet con https.
-    # En localhost el cliente regresa con el botón "Volver a la tienda".
-    if settings.SITE_URL.startswith("https://"):
-        datos["auto_return"] = "approved"
-        datos["notification_url"] = _url_absoluta("pagos:webhook")
-
-    respuesta = _sdk().preference().create(datos)
+    respuesta = _sdk().order().create(datos)
     if respuesta.get("status") not in (200, 201):
         raise MercadoPagoError(f"Mercado Pago respondió: {respuesta.get('response')}")
 
-    preferencia = respuesta["response"]
-    pedido.mp_preference_id = preferencia["id"]
-    pedido.save(update_fields=["mp_preference_id", "actualizado"])
-
-    # En modo prueba usamos sandbox_init_point si viene; si no, init_point.
-    if settings.MERCADOPAGO_MODO_PRUEBA and preferencia.get("sandbox_init_point"):
-        return preferencia["sandbox_init_point"]
-    return preferencia["init_point"]
+    order = respuesta["response"]
+    pedido.mp_order_id = order["id"]
+    pedido.save(update_fields=["mp_order_id", "actualizado"])
+    return order["checkout_url"]
 
 
-def sincronizar_pago(payment_id):
-    """Pregunta a Mercado Pago por un pago y actualiza el pedido.
+def _ultimo_pago(order):
+    pagos = (order.get("transactions") or {}).get("payments") or []
+    return pagos[-1] if pagos else {}
+
+
+def sincronizar_order(order_id):
+    """Pregunta a Mercado Pago por una order y actualiza el pedido.
 
     Nunca confiamos en lo que llega en la URL o en el aviso: siempre volvemos
-    a consultar el pago a Mercado Pago con nuestro token. Devuelve el pedido
-    actualizado o None si el pago no es de esta tienda.
+    a consultar la order a Mercado Pago con nuestro token. Devuelve el pedido
+    actualizado o None si la order no es de esta tienda.
     """
-    respuesta = _sdk().payment().get(payment_id)
+    respuesta = _sdk().order().get(str(order_id))
     if respuesta.get("status") != 200:
         return None
-    pago = respuesta["response"]
+    order = respuesta["response"]
 
     try:
-        referencia = uuid.UUID(str(pago.get("external_reference")))
+        referencia = uuid.UUID(str(order.get("external_reference")))
     except ValueError:
         return None
     pedido = Pedido.objects.filter(referencia=referencia).first()
     if pedido is None:
         return None
 
-    estado_mp = pago.get("status", "")
-    nuevo_estado = ESTADOS_MP.get(estado_mp, pedido.estado)
-    # Si el cliente intentó varias veces (p. ej. una tarjeta rechazada y luego
-    # otra aprobada), un aviso viejo no debe "despagar" el pedido.
-    if pedido.estado == Pedido.Estado.PAGADO and nuevo_estado != Pedido.Estado.REEMBOLSADO:
-        if pedido.mp_payment_id and pedido.mp_payment_id != str(pago.get("id")):
-            return pedido
-    pedido.mp_payment_id = str(pago.get("id", payment_id))
+    order_id = str(order.get("id", order_id))
+    # Si el cliente intentó varias veces, un aviso de una order vieja no
+    # debe "despagar" el pedido.
+    if (
+        pedido.estado == Pedido.Estado.PAGADO
+        and pedido.mp_order_id
+        and pedido.mp_order_id != order_id
+    ):
+        return pedido
+
+    estado_mp = order.get("status", "")
+    pago = _ultimo_pago(order)
+    pedido.mp_order_id = order_id
+    pedido.mp_payment_id = str(pago.get("id", "") or "")
     pedido.mp_status = estado_mp
-    pedido.mp_status_detail = pago.get("status_detail", "") or ""
-    pedido.mp_metodo = pago.get("payment_type_id", "") or ""
-    pedido.estado = nuevo_estado
+    pedido.mp_status_detail = order.get("status_detail", "") or ""
+    pedido.mp_metodo = (pago.get("payment_method") or {}).get("type", "") or ""
+    pedido.estado = ESTADOS_MP.get(estado_mp, pedido.estado)
     pedido.save()
     return stock.al_cambiar_pago(pedido)

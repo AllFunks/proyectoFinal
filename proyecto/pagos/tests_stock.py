@@ -10,7 +10,7 @@ from tienda.models import Producto, Variante
 
 from . import stock
 from .models import Pedido, PedidoItem
-from .tests import respuesta_pago
+from .tests import respuesta_order
 
 
 @override_settings(MERCADOPAGO_ACCESS_TOKEN="TEST-token", SITE_URL="https://citadino.example")
@@ -28,9 +28,9 @@ class StockPagosTests(TestCase):
         self.p.refresh_from_db()
         return self.p.stock
 
-    def webhook(self, SDK, status, pago_id=123):
-        SDK.return_value.payment.return_value.get.return_value = respuesta_pago(self.pedido, status, pago_id)
-        self.client.post(reverse("pagos:webhook") + f"?type=payment&data.id={pago_id}")
+    def webhook(self, SDK, status, order_id="ORDTST1"):
+        SDK.return_value.order.return_value.get.return_value = respuesta_order(self.pedido, status, order_id)
+        self.client.post(reverse("pagos:webhook") + f"?type=order&data.id={order_id}")
         self.pedido.refresh_from_db()
 
     def vencer(self):
@@ -42,7 +42,7 @@ class StockPagosTests(TestCase):
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_pagado_confirma_apartado(self, SDK):
-        self.webhook(SDK, "approved")
+        self.webhook(SDK, "processed")
         self.assertEqual(self.pedido.estado, Pedido.Estado.PAGADO)
         self.assertIsNone(self.pedido.reserva_vence)
         self.vencer()
@@ -58,19 +58,19 @@ class StockPagosTests(TestCase):
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_ficha_oxxo_alarga_apartado(self, SDK):
-        self.webhook(SDK, "pending")
+        self.webhook(SDK, "action_required")
         self.assertGreater(self.pedido.reserva_vence, timezone.now() + timedelta(hours=70))
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_cancelado_regresa(self, SDK):
-        self.webhook(SDK, "cancelled")
+        self.webhook(SDK, "canceled")
         self.assertEqual(self.stock_actual(), 3)
 
     @mock.patch("pagos.mercadopago_service.mercadopago.SDK")
     def test_paga_tarde_y_aun_hay(self, SDK):
         self.vencer()
         stock.liberar_vencidas()
-        self.webhook(SDK, "approved")
+        self.webhook(SDK, "processed")
         self.assertTrue(self.pedido.stock_reservado)
         self.assertFalse(self.pedido.conflicto_stock)
         self.assertEqual(self.stock_actual(), 1)
@@ -80,7 +80,7 @@ class StockPagosTests(TestCase):
         self.vencer()
         stock.liberar_vencidas()
         Variante.objects.filter(pk=self.p.pk).update(stock=1)  # se vendieron 2
-        self.webhook(SDK, "approved")
+        self.webhook(SDK, "processed")
         self.assertTrue(self.pedido.conflicto_stock)
         self.assertEqual(self.stock_actual(), 1)
 
@@ -88,15 +88,15 @@ class StockPagosTests(TestCase):
     def test_pagar_con_apartado_vencido_reaparta_y_caduca_link(self, SDK):
         self.vencer()
         stock.liberar_vencidas()
-        SDK.return_value.preference.return_value.create.return_value = {
-            "status": 201, "response": {"id": "pref-1", "init_point": "https://mp/real"},
+        SDK.return_value.order.return_value.create.return_value = {
+            "status": 201, "response": {"id": "ORDTST1", "checkout_url": "https://mp/checkout"},
         }
         self.client.post(reverse("pagos:pagar", args=[self.pedido.referencia]))
         self.assertEqual(self.stock_actual(), 1)
-        datos = SDK.return_value.preference.return_value.create.call_args.args[0]
-        self.assertTrue(datos["expires"])
-        self.assertIn("expiration_date_to", datos)
-        self.assertIn("date_of_expiration", datos)
+        datos = SDK.return_value.order.return_value.create.call_args.args[0]
+        # La order caduca con el apartado (30 min) y la ficha de OXXO a las 72 h.
+        self.assertRegex(datos["expiration_time"], r"^PT(29|30)M$")
+        self.assertEqual(datos["config"]["default_payment_due_date"], "PT72H")
 
     def test_pagar_sin_stock_no_va_a_mercado_pago(self):
         self.vencer()

@@ -48,7 +48,7 @@ def resumen(request, referencia):
 
 @require_POST
 def pagar(request, referencia):
-    """Crea la preferencia en Mercado Pago y manda al cliente a pagar."""
+    """Crea la order en Mercado Pago y manda al cliente a pagar."""
     pedido = get_object_or_404(Pedido, referencia=referencia)
     if pedido.estado == Pedido.Estado.PAGADO:
         return redirect("pagos:resultado", referencia=pedido.referencia)
@@ -69,9 +69,9 @@ def pagar(request, referencia):
         # Le damos el tiempo completo desde que da clic en «Pagar».
         stock.extender(pedido, minutos=settings.TIENDA_RESERVA_MINUTOS)
     try:
-        url_pago = mp.crear_preferencia(pedido)
+        url_pago = mp.crear_order(pedido)
     except mp.MercadoPagoError as error:
-        log.exception("No se pudo crear la preferencia del pedido %s", pedido.pk)
+        log.exception("No se pudo crear la order del pedido %s", pedido.pk)
         messages.error(
             request,
             "No pudimos conectar con Mercado Pago. Intenta de nuevo en unos minutos.",
@@ -85,16 +85,15 @@ def pagar(request, referencia):
 def resultado(request, referencia):
     """A dónde regresa Mercado Pago al cliente (aprobado, pendiente o fallido).
 
-    Mercado Pago agrega ?payment_id=... a la URL. No le creemos a la URL:
-    consultamos el pago directo a Mercado Pago antes de mostrar el estado.
+    No le creemos a los datos que vienen en la URL: consultamos la order
+    guardada en el pedido directo a Mercado Pago antes de mostrar el estado.
     """
     pedido = get_object_or_404(Pedido, referencia=referencia)
-    payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
-    if payment_id and payment_id != "null":
+    if pedido.mp_order_id:
         try:
-            actualizado = mp.sincronizar_pago(payment_id)
+            actualizado = mp.sincronizar_order(pedido.mp_order_id)
         except mp.MercadoPagoError:
-            log.exception("No se pudo consultar el pago %s", payment_id)
+            log.exception("No se pudo consultar la order %s", pedido.mp_order_id)
         else:
             if actualizado is not None and actualizado.pk == pedido.pk:
                 pedido = actualizado
@@ -110,20 +109,20 @@ def webhook(request):
     (por ejemplo, cuando paga su ficha de OXXO dos días después).
     """
     tipo = request.GET.get("type") or request.GET.get("topic")
-    payment_id = request.GET.get("data.id") or request.GET.get("id")
+    order_id = request.GET.get("data.id") or request.GET.get("id")
     try:
         cuerpo = json.loads(request.body or b"{}")
     except ValueError:
         cuerpo = {}
     if isinstance(cuerpo, dict):
         tipo = cuerpo.get("type") or cuerpo.get("topic") or tipo
-        payment_id = (cuerpo.get("data") or {}).get("id") or payment_id
+        order_id = (cuerpo.get("data") or {}).get("id") or order_id
 
-    if tipo == "payment" and payment_id:
+    if tipo == "order" and order_id:
         try:
-            mp.sincronizar_pago(str(payment_id))
+            mp.sincronizar_order(str(order_id))
         except mp.MercadoPagoError:
-            log.exception("Webhook: no se pudo consultar el pago %s", payment_id)
+            log.exception("Webhook: no se pudo consultar la order %s", order_id)
             # 500 para que Mercado Pago lo reintente más tarde.
             return HttpResponse(status=500)
     # Respondemos 200 rápido; si no, Mercado Pago reintenta el aviso.

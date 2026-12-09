@@ -12,10 +12,10 @@ class PedidoItemInline(admin.TabularInline):
 class PedidoAdmin(admin.ModelAdmin):
     list_display = ("referencia", "nombre", "email", "estado", "mp_metodo", "total", "stock_reservado", "conflicto_stock", "creado")
     list_filter = ("estado", "conflicto_stock", "mp_metodo", "creado")
-    search_fields = ("nombre", "email", "referencia", "mp_payment_id")
+    search_fields = ("nombre", "email", "referencia", "mp_order_id", "mp_payment_id")
     readonly_fields = (
         "referencia",
-        "mp_preference_id",
+        "mp_order_id",
         "mp_payment_id",
         "mp_status",
         "mp_status_detail",
