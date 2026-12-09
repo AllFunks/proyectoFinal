@@ -55,6 +55,17 @@ class Producto(models.Model):
         blank=True,
         help_text="Se muestra al pasar el cursor sobre el producto: otro ángulo, el interior o la textura de la piel.",
     )
+    class TamanoEnvio(models.TextChoices):
+        ACCESORIO = "accesorio", "Accesorio (cartera, cinturón, tarjetero…)"
+        BOLSO = "bolso", "Bolso o mochila"
+
+    tamano_envio = models.CharField(
+        "tamaño para envío",
+        max_length=12,
+        choices=TamanoEnvio.choices,
+        default=TamanoEnvio.ACCESORIO,
+        help_text="Los accesorios caben juntos en una caja; cada bolso o mochila adicional suma al envío.",
+    )
     activo = models.BooleanField(
         default=True, help_text="Desmárcalo para ocultar el producto sin borrarlo."
     )
@@ -206,3 +217,34 @@ class CodigoPostal(models.Model):
 
     def __str__(self):
         return f"{self.cp} · {self.colonia}, {self.municipio}"
+
+
+class TarifaEnvio(models.Model):
+    """Costo de envío por zona. Se edita en el admin sin tocar código.
+
+    Cobro: ``base`` por pedido (incluye accesorios y 1 bolso) + ``extra_por_bolso``
+    por cada bolso o mochila adicional. Gratis desde ``gratis_desde``.
+    """
+
+    zona = models.PositiveSmallIntegerField(unique=True)
+    nombre = models.CharField(max_length=60)
+    estados = models.TextField(
+        help_text="Un estado por renglón, escrito como en el código postal (ej. Ciudad de México, México, Nuevo León)."
+    )
+    base = models.DecimalField("base por pedido", max_digits=8, decimal_places=2)
+    extra_por_bolso = models.DecimalField("cada bolso o mochila extra", max_digits=8, decimal_places=2)
+    gratis_desde = models.DecimalField(
+        "envío gratis desde", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Compra mínima (sin envío) para no cobrarlo. Vacío = nunca gratis.",
+    )
+
+    class Meta:
+        ordering = ["zona"]
+        verbose_name = "tarifa de envío"
+        verbose_name_plural = "tarifas de envío"
+
+    def __str__(self):
+        return f"Zona {self.zona} · {self.nombre}"
+
+    def lista_estados(self):
+        return [e.strip() for e in self.estados.splitlines() if e.strip()]

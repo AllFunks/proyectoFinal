@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 from pagos import stock
 from pagos.forms import DatosEnvioForm
 from pagos.models import Pedido, PedidoItem
+from tienda import envio
 from tienda.inventario import StockInsuficiente
 from tienda.models import CodigoPostal, Variante
 
@@ -35,10 +36,17 @@ def ver(request):
     lineas, avisos = cesta.revisar()
     for aviso in avisos:
         messages.warning(request, aviso)
+    total = Cesta.total(lineas)
+    gratis = envio.gratis_desde()
     return render(
         request,
         "cesta/cesta.html",
-        {"lineas": lineas, "total": Cesta.total(lineas)},
+        {
+            "lineas": lineas,
+            "total": total,
+            "envio_gratis_desde": gratis,
+            "falta_para_gratis": (gratis - total) if gratis and total < gratis else None,
+        },
     )
 
 
@@ -104,11 +112,13 @@ def confirmar(request):
             messages.warning(request, aviso)
         return redirect("cesta:ver")
 
+    subtotal = Cesta.total(lineas)
     form = DatosEnvioForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
+        costo_envio = envio.calcular(form.cleaned_data["estado_envio"], lineas, subtotal)
         try:
             with transaction.atomic():
-                pedido = Pedido.objects.create(**form.cleaned_data)
+                pedido = Pedido.objects.create(**form.cleaned_data, costo_envio=costo_envio)
                 PedidoItem.objects.bulk_create(
                     PedidoItem(
                         pedido=pedido,
@@ -133,7 +143,8 @@ def confirmar(request):
         {
             "form": form,
             "lineas": lineas,
-            "total": Cesta.total(lineas),
+            "subtotal": subtotal,
+            "costos_envio": envio.costos_por_estado(lineas, subtotal),
             "minutos_apartado": settings.TIENDA_RESERVA_MINUTOS,
         },
     )

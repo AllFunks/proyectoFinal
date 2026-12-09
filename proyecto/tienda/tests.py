@@ -153,7 +153,7 @@ class AdminTests(TestCase):
         inventario.descontar(v, 1)  # se vendió 1 mientras editaba (veía 5)
         datos = {
             "clave": p.clave, "nombre": p.nombre, "slug": p.slug, "categoria": "", "descripcion": "",
-            "precio": "500.00", "activo": "on",
+            "precio": "500.00", "activo": "on", "tamano_envio": "accesorio",
             "variantes-TOTAL_FORMS": "1", "variantes-INITIAL_FORMS": "1",
             "variantes-MIN_NUM_FORMS": "0", "variantes-MAX_NUM_FORMS": "1000",
             "variantes-0-id": v.pk, "variantes-0-producto": p.pk, "variantes-0-nombre": "Negro",

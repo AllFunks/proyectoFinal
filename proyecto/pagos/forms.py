@@ -1,5 +1,7 @@
 from django import forms
 
+from tienda.envio import ESTADOS
+
 
 class DatosClienteForm(forms.Form):
     nombre = forms.CharField(
@@ -46,5 +48,9 @@ class DatosEnvioForm(DatosClienteForm):
     )
     colonia = _campo("Colonia", "address-level3", 120, list="colonias-cp")
     ciudad = _campo("Ciudad o municipio", "address-level2", 120)
-    estado_envio = _campo("Estado", "address-level1", 60)
+    estado_envio = forms.ChoiceField(
+        label="Estado",
+        choices=[("", "Elige tu estado")] + [(e, e) for e in ESTADOS],
+        widget=forms.Select(attrs={"class": "form-select", "autocomplete": "address-level1"}),
+    )
     referencias = _campo("Referencias para el repartidor (opcional)", "off", 200, requerido=False)

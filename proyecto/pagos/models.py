@@ -33,6 +33,7 @@ class Pedido(models.Model):
     ciudad = models.CharField("ciudad / municipio", max_length=120, blank=True)
     estado_envio = models.CharField("estado", max_length=60, blank=True)
     referencias = models.CharField("referencias para el repartidor", max_length=200, blank=True)
+    costo_envio = models.DecimalField("envío", max_digits=8, decimal_places=2, default=0)
     estado = models.CharField(
         max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
     )
@@ -65,8 +66,12 @@ class Pedido(models.Model):
         return f"Pedido {self.referencia.hex[:8]} · {self.nombre}"
 
     @property
-    def total(self):
+    def subtotal(self):
         return sum((item.subtotal for item in self.items.all()), Decimal("0"))
+
+    @property
+    def total(self):
+        return self.subtotal + self.costo_envio
 
 
 class PedidoItem(models.Model):

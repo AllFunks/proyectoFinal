@@ -88,6 +88,7 @@
           else if (d.colonias.indexOf(colonia.value) === -1) { colonia.value = ""; }
           ciudad.value = d.ciudad;
           estado.value = d.estado;
+          estado.dispatchEvent(new Event("change"));
           avisar(d.colonias.length === 1 ? "Listo, llenamos tu colonia, ciudad y estado." : "Listo. Elige tu colonia de la lista.");
           if (d.colonias.length > 1) { colonia.focus(); }
         })
@@ -95,5 +96,31 @@
     };
     cp.addEventListener("input", buscar);
     if (cp.value) { buscar(); }
+  }
+
+  // Costo de envío según el estado (tarifas por zona calculadas en el servidor).
+  var datosEnvio = document.getElementById("costos-envio");
+  var selEstado = document.querySelector('select[name="estado_envio"]');
+  if (datosEnvio && selEstado) {
+    var costos = JSON.parse(datosEnvio.textContent);
+    var celdaEnvio = document.getElementById("envio-costo");
+    var celdaTotal = document.getElementById("envio-total");
+    var subtotal = parseFloat(celdaTotal.dataset.subtotal);
+    var pesos = function (n) {
+      return "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    var actualizar = function () {
+      var c = costos[selEstado.value];
+      if (c === undefined) {
+        celdaEnvio.textContent = "Elige tu estado";
+        celdaTotal.textContent = pesos(subtotal) + " MXN";
+        return;
+      }
+      c = parseFloat(c);
+      celdaEnvio.textContent = c === 0 ? "Gratis" : pesos(c);
+      celdaTotal.textContent = pesos(subtotal + c) + " MXN";
+    };
+    selEstado.addEventListener("change", actualizar);
+    actualizar();
   }
 })();

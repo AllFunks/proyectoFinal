@@ -40,7 +40,9 @@
     <aside class="ct-compra-resumen">
       <h2>Resumen</h2>
       <div class="ct-fila"><span>Subtotal</span><span>${{ total|pesos }}</span></div>
+      <div class="ct-fila"><span>Envío</span><span>{% if envio_gratis_desde and not falta_para_gratis %}Gratis{% else %}Se calcula con tu código postal{% endif %}</span></div>
       <div class="ct-fila-total ct-fila"><span>Total</span><span>${{ total|pesos }} MXN</span></div>
+      {% if falta_para_gratis %}<div class="ct-ayuda">Te faltan ${{ falta_para_gratis|pesos }} para el envío gratis.</div>{% endif %}
       <div class="ct-ayuda">Precios con IVA incluido.</div>
       <a class="ct-btn ct-btn-ancho" href="{% url 'cesta:confirmar' %}" style="margin-top: 8px">Continuar con el envío</a>
       <a class="ct-btn-borde ct-btn-ancho" href="{% url 'tienda:catalogo' %}">Seguir comprando</a>
