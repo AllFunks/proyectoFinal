@@ -78,12 +78,53 @@ WSGI_APPLICATION = 'proyecto.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Por defecto SQLite (un archivo, nada que instalar). Para usar MySQL pon
+# DB_MOTOR=mysql y los datos de conexión en variables de entorno; en tu
+# computadora puedes ponerlos en el archivo .env (guía: docs/mysql.md).
+def _cargar_env(ruta):
+    """Lee KEY=valor de un archivo .env (sin instalar nada extra)."""
+    if not ruta.exists():
+        return
+    for linea in ruta.read_text(encoding='utf-8').splitlines():
+        linea = linea.strip()
+        if linea and not linea.startswith('#') and '=' in linea:
+            clave, valor = linea.split('=', 1)
+            os.environ.setdefault(clave.strip(), valor.strip().strip('"').strip("'"))
+
+
+_cargar_env(BASE_DIR / '.env')
+
+if os.environ.get('DB_MOTOR', 'sqlite') == 'mysql':
+    try:
+        import MySQLdb  # noqa: F401  (mysqlclient, si lo tienes instalado)
+    except ImportError:
+        # PyMySQL se instala con pip en Mac, Windows y PythonAnywhere sin
+        # compilar nada. Le decimos a Django que lo use como mysqlclient.
+        import pymysql
+        pymysql.version_info = (2, 2, 1, 'final', 0)
+        pymysql.install_as_MySQLdb()
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.environ.get('DB_NOMBRE', 'citadino'),
+            'USER': os.environ.get('DB_USUARIO', 'citadino'),
+            'PASSWORD': os.environ.get('DB_CLAVE', ''),
+            'HOST': os.environ.get('DB_SERVIDOR', '127.0.0.1'),
+            'PORT': os.environ.get('DB_PUERTO', '3306'),
+            'OPTIONS': {
+                'charset': 'utf8mb4',  # acentos, ñ y emojis
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
+            'TEST': {'NAME': 'test_' + os.environ.get('DB_NOMBRE', 'citadino')},
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation

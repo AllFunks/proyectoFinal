@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError, transaction
+from django.db import DataError, IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -58,7 +58,7 @@ class InventarioTests(TestCase):
         self.assertEqual(self.v.stock, 0)
 
     def test_base_de_datos_rechaza_stock_negativo(self):
-        with self.assertRaises(IntegrityError), transaction.atomic():
+        with self.assertRaises((IntegrityError, DataError)), transaction.atomic():
             Variante.objects.filter(pk=self.v.pk).update(stock=-1)
 
     def test_stock_del_producto_es_la_suma_de_colores(self):

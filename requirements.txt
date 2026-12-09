@@ -2,3 +2,4 @@ Django>=6.1,<6.2
 mercadopago==3.7.0
 Pillow>=11
 openpyxl>=3.1
+PyMySQL>=1.1  # solo si usas MySQL
