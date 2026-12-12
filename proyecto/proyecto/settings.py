@@ -211,7 +211,7 @@ DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_REMITENTE', 'Citadino <no-responder@c
 TIENDA_EMAIL_AVISOS = os.environ.get('TIENDA_EMAIL_AVISOS', '')
 
 # Contacto que se muestra en la tienda.
-TIENDA_WHATSAPP = os.environ.get('TIENDA_WHATSAPP', '')  # ej. 5215512345678 (52 + 1 + 10 dígitos)
+TIENDA_WHATSAPP = os.environ.get('TIENDA_WHATSAPP', '')  # 10 dígitos (ej. 5512345678); se antepone 52
 TIENDA_EMAIL_CONTACTO = os.environ.get('TIENDA_EMAIL_CONTACTO', '')
 # Quién vende (aparece en el aviso de privacidad y en los términos).
 TIENDA_RESPONSABLE = os.environ.get('TIENDA_RESPONSABLE', '')

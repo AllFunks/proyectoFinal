@@ -30,8 +30,8 @@ Gmail permite unos 500 correos al día; para más volumen usa un servicio como B
 ## Datos que aparecen en la tienda
 
 ```
-# WhatsApp: 52 + 1 + 10 dígitos, sin espacios. Activa el botón flotante.
-TIENDA_WHATSAPP=5215512345678
+# WhatsApp: 10 dígitos, sin espacios. Activa el botón flotante.
+TIENDA_WHATSAPP=5512345678
 TIENDA_EMAIL_CONTACTO=hola@citadino.mx
 # Aviso de privacidad y términos (mientras estén vacíos se ven en amarillo)
 TIENDA_RESPONSABLE=Nombre completo o razón social
