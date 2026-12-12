@@ -1,0 +1,6 @@
+{% load tienda_extras %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px">
+{% for i in items %}<tr><td style="padding:6px 0;border-bottom:1px solid #E4DACA">{{ i.titulo }} × {{ i.cantidad }}</td><td align="right" style="padding:6px 0;border-bottom:1px solid #E4DACA">${{ i.subtotal|pesos }}</td></tr>{% endfor %}
+<tr><td style="padding:6px 0">Envío</td><td align="right" style="padding:6px 0">{% if pedido.costo_envio %}${{ pedido.costo_envio|pesos }}{% else %}Gratis{% endif %}</td></tr>
+<tr><td style="padding:8px 0;font-weight:bold">Total</td><td align="right" style="padding:8px 0;font-weight:bold">${{ pedido.total|pesos }} MXN</td></tr>
+</table>
+<p style="margin:0;font-size:14px"><strong>Enviamos a:</strong><br>{{ pedido.nombre }}<br>{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}<br>{{ pedido.colonia }}, CP {{ pedido.cp }}<br>{{ pedido.ciudad }}, {{ pedido.estado_envio }}</p>

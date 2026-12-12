@@ -34,6 +34,11 @@ class Pedido(models.Model):
     estado_envio = models.CharField("estado", max_length=60, blank=True)
     referencias = models.CharField("referencias para el repartidor", max_length=200, blank=True)
     costo_envio = models.DecimalField("envío", max_digits=8, decimal_places=2, default=0)
+    # Envío físico (lo capturas en el admin al mandar el paquete).
+    paqueteria = models.CharField("paquetería", max_length=60, blank=True)
+    guia = models.CharField("número de guía", max_length=80, blank=True)
+    enviado = models.DateTimeField("enviado el", null=True, blank=True)
+    correo_confirmacion = models.DateTimeField("correo de confirmación enviado", null=True, blank=True)
     estado = models.CharField(
         max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
     )

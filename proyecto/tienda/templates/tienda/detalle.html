@@ -1,6 +1,11 @@
 {% extends "todo/layout.html" %}
 {% load tienda_extras %}
 {% block titulo %}{{ producto.nombre }} · Citadino{% endblock %}
+{% block descripcion %}{% if producto.descripcion %}{{ producto.descripcion|truncatechars:155 }}{% else %}{{ producto.nombre }} de piel genuina hecho en México. ${{ producto.precio|pesos }} MXN.{% endif %}{% endblock %}
+{% block og_tipo %}product{% endblock %}
+{% block og_titulo %}{{ producto.nombre }} · ${{ producto.precio|pesos }} MXN{% endblock %}
+{% block og_descripcion %}{% if producto.descripcion %}{{ producto.descripcion|truncatechars:150 }}{% else %}Piel genuina hecha en México.{% endif %}{% endblock %}
+{% block og_imagen %}{% if producto.imagen %}{{ request.scheme }}://{{ request.get_host }}{{ producto.imagen.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block content %}
 <div class="ct-migas">
   <a href="{% url 'inicio' %}">Inicio</a> /
@@ -8,7 +13,7 @@
   / {{ producto.nombre }}
 </div>
 
-<div class="ct-detalle">
+<div class="ct-detalle ct-revelar">
   <div class="ct-galeria">
     <div class="ct-foto">
       {% if producto.imagen %}
@@ -34,6 +39,13 @@
     </div>
     {% include "pagos/_mensajes.html" %}
     {% if producto.descripcion %}<p style="margin: 0; line-height: 1.7; color: var(--gris-oscuro)">{{ producto.descripcion|linebreaksbr }}</p>{% endif %}
+    {% if producto.material or producto.medidas or producto.capacidad %}
+      <dl class="ct-ficha">
+        {% if producto.material %}<div><dt>Material</dt><dd>{{ producto.material }}</dd></div>{% endif %}
+        {% if producto.medidas %}<div><dt>Medidas</dt><dd>{{ producto.medidas }}</dd></div>{% endif %}
+        {% if producto.capacidad %}<div><dt>{% if etiqueta_opciones == "Talla" %}Tallas{% else %}Capacidad{% endif %}</dt><dd>{{ producto.capacidad }}</dd></div>{% endif %}
+      </dl>
+    {% endif %}
 
     {% if elegida %}
       <form method="post" action="{% url 'cesta:agregar' %}" style="display: flex; flex-direction: column; gap: 20px">
@@ -44,7 +56,7 @@
           <div>{% include "tienda/_stock.html" with p=elegida.variante %}</div>
         {% else %}
           <fieldset class="ct-opciones">
-            <legend>Color / talla</legend>
+            <legend>{{ etiqueta_opciones }}</legend>
             {% for o in opciones %}
               <label class="ct-opcion">
                 <input type="radio" name="variante" value="{{ o.variante.pk }}" data-max="{{ o.puede_agregar }}"
@@ -76,18 +88,22 @@
     <div class="ct-acordeon">
       <details>
         <summary>Envío</summary>
-        <p>Enviamos a todo México. Te mandamos un correo cuando tu pedido sale, con su número de guía.</p>
+        <p>Preparamos tu pedido en 1 a 2 días hábiles y suele llegar en 2 a 5 días hábiles más. {% if envio_gratis_global %}Envío gratis desde ${{ envio_gratis_global|pesos:0 }}. {% endif %}Te mandamos un correo con tu número de guía cuando sale. <a href="{% url 'envios' %}">Costos por zona</a>.</p>
+      </details>
+      <details>
+        <summary>Cambios y devoluciones</summary>
+        <p>Tienes 5 días hábiles desde que lo recibes para arrepentirte, y si llega con un defecto lo cambiamos o te devolvemos tu dinero. <a href="{% url 'cambios' %}">Ver política</a>.</p>
       </details>
       <details>
         <summary>Cuidados de la piel</summary>
-        <p>Límpiala con un paño suave y seco. Evita mojarla y dejarla al sol directo. Cada pocos meses aplica una crema para piel para mantenerla hidratada.</p>
+        <p>{% if producto.cuidados %}{{ producto.cuidados|linebreaksbr }}{% else %}Límpiala con un paño suave y seco. Evita mojarla y dejarla al sol directo. Cada pocos meses aplica una crema para piel para mantenerla hidratada.{% endif %}</p>
       </details>
     </div>
   </div>
 </div>
 
 {% if relacionados %}
-<section class="ct-seccion" style="padding-bottom: 0">
+<section class="ct-seccion ct-revelar" style="padding-bottom: 0">
   <h2 class="ct-seccion-titulo">También te puede gustar</h2>
   <div class="ct-rejilla ct-rejilla-chica">
     {% for p in relacionados %}{% include "tienda/_tarjeta.html" with p=p %}{% endfor %}

@@ -1,0 +1,15 @@
+{% extends "todo/layout.html" %}
+{% block titulo %}Página no encontrada · Citadino{% endblock %}
+{% block content %}
+<div class="ct-pagina" style="text-align: center">
+  <p class="ct-ceja">Error 404</p>
+  <h1>No encontramos esta página</h1>
+  <p class="ct-pagina-lead">Puede que el producto ya no esté disponible o que el enlace tenga un error.</p>
+  <form class="ct-404-busqueda" role="search" method="get" action="{% url 'tienda:catalogo' %}">
+    <label class="ct-oculto" for="q404">Buscar productos</label>
+    <input id="q404" type="search" name="q" placeholder="Buscar productos…">
+    <button class="ct-btn" type="submit">Buscar</button>
+  </form>
+  <p style="margin-top: 24px"><a class="ct-btn-borde" href="{% url 'tienda:catalogo' %}">Ver todos los productos</a></p>
+</div>
+{% endblock %}

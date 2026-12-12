@@ -10,7 +10,7 @@ from django.utils.html import format_html
 
 from . import inventario, reportes
 from .importar import aplicar, analizar, exportar_excel
-from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal, TarifaEnvio
+from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal, Sucursal, TarifaEnvio
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -23,7 +23,8 @@ def _descarga(contenido, nombre):
 
 @admin.register(Categoria)
 class CategoriaAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "slug")
+    list_display = ("nombre", "visible", "orden", "slug")
+    list_editable = ("visible", "orden")
     prepopulated_fields = {"slug": ("nombre",)}
 
 
@@ -62,6 +63,12 @@ class ProductoAdmin(admin.ModelAdmin):
     search_fields = ("clave", "nombre", "variantes__sku")
     prepopulated_fields = {"slug": ("nombre",)}
     inlines = [VarianteInline]
+    fieldsets = (
+        (None, {"fields": ("clave", "nombre", "slug", "categoria", "precio", "activo")}),
+        ("Fotos", {"fields": ("imagen", "imagen_2")}),
+        ("Ficha del producto", {"fields": ("descripcion", "material", "medidas", "capacidad", "cuidados")}),
+        ("Envío", {"fields": ("tamano_envio",)}),
+    )
     change_list_template = "admin/tienda/producto/change_list.html"
 
     def get_queryset(self, request):
@@ -278,3 +285,9 @@ class CodigoPostalAdmin(admin.ModelAdmin):
 class TarifaEnvioAdmin(admin.ModelAdmin):
     list_display = ("zona", "nombre", "base", "extra_por_bolso", "gratis_desde")
     list_editable = ("base", "extra_por_bolso", "gratis_desde")
+
+
+@admin.register(Sucursal)
+class SucursalAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "direccion", "horario", "telefono", "orden")
+    list_editable = ("orden",)

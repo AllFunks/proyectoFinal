@@ -8,9 +8,14 @@ from django.utils.text import slugify
 class Categoria(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
+    visible = models.BooleanField(
+        default=True,
+        help_text="Desmárcala para ocultar la categoría y sus productos de la tienda (por ejemplo, las que aún no lanzas).",
+    )
+    orden = models.PositiveSmallIntegerField(default=0, help_text="Orden en el menú (menor = primero).")
 
     class Meta:
-        ordering = ["nombre"]
+        ordering = ["orden", "nombre"]
         verbose_name = "categoría"
 
     def __str__(self):
@@ -23,6 +28,12 @@ class Categoria(models.Model):
 
 
 class ProductoQuerySet(models.QuerySet):
+    def publicados(self):
+        """Activos y de una categoría visible (o sin categoría)."""
+        return self.filter(activo=True).filter(
+            models.Q(categoria__isnull=True) | models.Q(categoria__visible=True)
+        )
+
     def con_stock(self):
         """Agrega ``stock_total`` (suma de todos sus colores/tallas) en una sola consulta."""
         return self.annotate(stock_total=Sum("variantes__stock"))
@@ -47,6 +58,16 @@ class Producto(models.Model):
         Categoria, null=True, blank=True, on_delete=models.SET_NULL, related_name="productos"
     )
     descripcion = models.TextField("descripción", blank=True)
+    material = models.CharField(
+        max_length=120, blank=True, help_text="Ej. Piel de res engrasada, costura reforzada."
+    )
+    medidas = models.CharField(max_length=80, blank=True, help_text="Ej. 11 × 9 × 1.5 cm.")
+    capacidad = models.CharField(
+        "capacidad o tallas", max_length=120, blank=True, help_text="Ej. 6 tarjetas y 2 billeteros; tallas 30 a 40."
+    )
+    cuidados = models.TextField(
+        blank=True, help_text="Si lo dejas vacío se muestra el texto general de cuidados de la piel."
+    )
     precio = models.DecimalField("precio de venta", max_digits=10, decimal_places=2)
     imagen = models.ImageField(upload_to="productos/", blank=True)
     imagen_2 = models.ImageField(
@@ -248,3 +269,29 @@ class TarifaEnvio(models.Model):
 
     def lista_estados(self):
         return [e.strip() for e in self.estados.splitlines() if e.strip()]
+
+
+class Sucursal(models.Model):
+    """Puntos de venta físicos (se muestran en Contacto)."""
+
+    nombre = models.CharField(max_length=80, help_text="Ej. Aguascalientes · Plaza San Marcos.")
+    direccion = models.CharField("dirección", max_length=250)
+    horario = models.CharField(max_length=120, blank=True)
+    telefono = models.CharField("teléfono", max_length=30, blank=True)
+    mapa = models.URLField("enlace a Google Maps", blank=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "nombre"]
+        verbose_name_plural = "sucursales"
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def mapa_url(self):
+        if self.mapa:
+            return self.mapa
+        from urllib.parse import quote_plus
+
+        return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(self.direccion)

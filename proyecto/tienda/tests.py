@@ -11,7 +11,7 @@ from openpyxl import Workbook, load_workbook
 
 from . import inventario, reportes
 from .importar import aplicar, analizar
-from .models import MovimientoInventario, Producto, Variante
+from .models import Categoria, MovimientoInventario, Producto, Variante
 
 T = MovimientoInventario.Tipo
 
@@ -244,3 +244,53 @@ class DisenoTiendaTests(TestCase):
     def test_detalle_tiene_boton_de_cesta(self):
         p = producto("Tarjetero", Único=3)
         self.assertContains(self.client.get(p.get_absolute_url()), "Añadir a la cesta")
+
+
+class TiendaProfesionalTests(TestCase):
+    def test_categorias_futuras_ocultas(self):
+        visibles = list(Categoria.objects.filter(visible=True).values_list("nombre", flat=True))
+        self.assertEqual(visibles, ["Cinturones", "Billeteras", "Tarjeteros"])
+        self.assertTrue(Categoria.objects.filter(nombre="Bolsos", visible=False).exists())
+        bolsos = Categoria.objects.get(nombre="Bolsos")
+        oculto = Producto.objects.create(clave="BO-1", nombre="Bolso oculto", precio=900, categoria=bolsos)
+        Variante.objects.create(producto=oculto, nombre="Negro", stock=2)
+        r = self.client.get(reverse("tienda:catalogo"))
+        self.assertNotContains(r, "Bolso oculto")
+        self.assertContains(r, "Cinturones")
+        self.assertEqual(self.client.get(oculto.get_absolute_url()).status_code, 404)
+
+    def test_paginas_informativas(self):
+        for nombre, texto in [
+            ("contacto", "Plaza San Marcos"),
+            ("contacto", "Av. Morelos 203"),
+            ("contacto", "instagram.com/citadino_mexico"),
+            ("privacidad", "derechos ARCO"),
+            ("cambios", "5 días hábiles"),
+            ("terminos", "pesos mexicanos"),
+            ("preguntas", "¿Cómo puedo pagar?"),
+            ("envios", "$100.00"),
+            ("historia", "Nuestra historia"),
+        ]:
+            self.assertContains(self.client.get(reverse(nombre)), texto, msg_prefix=nombre)
+
+    def test_ficha_tecnica_y_etiqueta_talla(self):
+        cint = Categoria.objects.get(nombre="Cinturones")
+        p = Producto.objects.create(
+            clave="CI-1", nombre="Cinturón clásico", precio=650, categoria=cint,
+            material="Piel de res", medidas="3.5 cm de ancho", capacidad="Tallas 30 a 40",
+        )
+        for talla in ("32", "34"):
+            Variante.objects.create(producto=p, nombre=talla, stock=1)
+        r = self.client.get(p.get_absolute_url())
+        self.assertContains(r, "Piel de res")
+        self.assertContains(r, "<legend>Talla</legend>", html=False)
+        self.assertContains(r, 'property="og:title"')
+
+    def test_404_con_diseno(self):
+        with self.settings(DEBUG=False):
+            r = self.client.get("/no-existe/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "No encontramos esta página", status_code=404)
+
+    def test_aviso_de_envio_gratis(self):
+        self.assertContains(self.client.get(reverse("inicio")), "Envío gratis en compras desde $1,499")

@@ -170,13 +170,13 @@ class EnvioPorZonaTests(TestCase):
         return Pedido.objects.latest("creado")
 
     def test_base_de_la_zona(self):
-        self.assertEqual(self.comprar("Ciudad de México", carteras=1).costo_envio, Decimal("99"))
+        self.assertEqual(self.comprar("Ciudad de México", carteras=1).costo_envio, Decimal("100"))
 
     def test_bolsos_extra_y_accesorios_no_suman(self):
-        # Ejemplo del documento: 2 bolsos y una cartera a Monterrey = 159 + 70.
+        # 2 bolsos y una cartera a Monterrey = base 160 + 70 por el segundo bolso.
         pedido = self.comprar("Nuevo León", carteras=1, bolsos=2)
-        self.assertEqual(pedido.costo_envio, Decimal("229"))
-        self.assertEqual(pedido.total, Decimal("1400") + Decimal("229"))
+        self.assertEqual(pedido.costo_envio, Decimal("230"))
+        self.assertEqual(pedido.total, Decimal("1400") + Decimal("230"))
 
     def test_gratis_desde_1499(self):
         self.assertEqual(self.comprar("Yucatán", bolsos=3).costo_envio, Decimal("0"))
@@ -192,8 +192,8 @@ class EnvioPorZonaTests(TestCase):
         with mock.patch.object(mercadopago_service, "_sdk", return_value=sdk):
             mercadopago_service.crear_order(pedido)
         datos = sdk.order.return_value.create.call_args[0][0]
-        self.assertEqual(datos["total_amount"], "539.00")
-        self.assertIn({"external_code": "envio", "title": "Envío", "quantity": 1, "unit_price": "139.00"}, datos["items"])
+        self.assertEqual(datos["total_amount"], "540.00")
+        self.assertIn({"external_code": "envio", "title": "Envío", "quantity": 1, "unit_price": "140.00"}, datos["items"])
 
     def test_estado_desconocido_usa_zona_mas_cara(self):
         from tienda import envio

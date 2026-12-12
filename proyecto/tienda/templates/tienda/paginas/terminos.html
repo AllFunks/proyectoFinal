@@ -1,0 +1,19 @@
+{% extends "tienda/paginas/_base.html" %}
+{% block titulo %}Términos y condiciones de venta · Citadino{% endblock %}
+{% block migas %}Términos y condiciones{% endblock %}
+{% block pagina_contenido %}
+<h1>Términos y condiciones de venta</h1>
+<p class="ct-pagina-lead">Al comprar en esta tienda aceptas estas condiciones. Las escribimos claras para que sepas qué esperar.</p>
+<h2>Quién vende</h2>
+<p>Citadino, a cargo de {% if legal_responsable %}{{ legal_responsable }}{% else %}<span class="ct-pendiente">[nombre o razón social]</span>{% endif %}, con domicilio en {% if legal_domicilio %}{{ legal_domicilio }}{% else %}<span class="ct-pendiente">[domicilio para recibir notificaciones]</span>{% endif %}. Contacto: ver la página de <a href="{% url 'contacto' %}">contacto</a>.</p>
+<h2>Precios y pagos</h2>
+<p>Todos los precios están en pesos mexicanos e incluyen IVA. El costo de envío se muestra antes de pagar. Los pagos los procesa Mercado Pago; no guardamos datos de tarjetas.</p>
+<h2>Existencias</h2>
+<p>Las piezas se apartan para ti al confirmar tu pedido: 30 minutos con tarjeta y hasta 72 horas con OXXO o SPEI. Si el pago se acredita cuando la pieza ya se vendió, te contactamos para cambiarla o devolverte tu dinero completo.</p>
+<h2>Envíos</h2>
+<p>Enviamos a todo México por paquetería. Los tiempos y costos están en <a href="{% url 'envios' %}">Envíos</a>. Revisa tu paquete al recibirlo.</p>
+<h2>Cambios, devoluciones y garantía</h2>
+<p>Consulta la <a href="{% url 'cambios' %}">política de cambios y devoluciones</a>.</p>
+<h2>Datos personales</h2>
+<p>Tratamos tus datos como dice el <a href="{% url 'privacidad' %}">aviso de privacidad</a>.</p>
+{% endblock %}

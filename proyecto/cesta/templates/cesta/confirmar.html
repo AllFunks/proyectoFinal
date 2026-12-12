@@ -22,7 +22,7 @@
         {% endfor %}
       </div>
       <datalist id="colonias-cp"></datalist>
-      <p class="ct-ayuda" style="margin: 20px 0 0">Al continuar te apartamos las piezas por {{ minutos_apartado }} minutos mientras pagas.</p>
+      <p class="ct-ayuda" style="margin: 20px 0 0">Al continuar te apartamos las piezas por {{ minutos_apartado }} minutos mientras pagas, y aceptas los <a href="{% url 'terminos' %}" target="_blank">términos de venta</a> y el <a href="{% url 'privacidad' %}" target="_blank">aviso de privacidad</a>.</p>
       <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 20px">
         <a class="ct-btn-borde" href="{% url 'cesta:ver' %}">Volver a la cesta</a>
         <button class="ct-btn" type="submit">Continuar al pago</button>

@@ -7,7 +7,7 @@ from pagos.stock import liberar_vencidas
 
 from pagos.models import Pedido, PedidoItem
 
-from .models import Categoria, Producto
+from .models import Categoria, Producto, Sucursal, TarifaEnvio
 
 
 def inicio(request):
@@ -18,7 +18,7 @@ def inicio(request):
         .values_list("variante__producto")
         .annotate(n=Sum("cantidad"))
     )
-    productos = list(Producto.objects.filter(activo=True).con_stock().select_related("categoria"))
+    productos = list(Producto.objects.publicados().con_stock().select_related("categoria"))
     productos.sort(key=lambda p: (p.agotado, -vendidos.get(p.pk, 0), p.nombre))
     return render(
         request,
@@ -30,7 +30,7 @@ def inicio(request):
 def catalogo(request):
     liberar_vencidas()
     productos = (
-        Producto.objects.filter(activo=True)
+        Producto.objects.publicados()
         .con_stock()
         .select_related("categoria")
         .prefetch_related("variantes")
@@ -50,8 +50,8 @@ def catalogo(request):
         "tienda/catalogo.html",
         {
             "productos": productos,
-            "categorias": Categoria.objects.filter(productos__activo=True).distinct(),
-            "categoria_obj": Categoria.objects.filter(slug=categoria).first() if categoria else None,
+            "categorias": Categoria.objects.filter(visible=True),
+            "categoria_obj": Categoria.objects.filter(slug=categoria, visible=True).first() if categoria else None,
             "consulta": consulta,
             "categoria_actual": categoria,
             "solo_disponibles": bool(request.GET.get("disponibles")),
@@ -61,7 +61,7 @@ def catalogo(request):
 
 def detalle(request, slug):
     liberar_vencidas()
-    producto = get_object_or_404(Producto.objects.con_stock(), slug=slug, activo=True)
+    producto = get_object_or_404(Producto.objects.publicados().con_stock(), slug=slug)
     cesta = Cesta(request)
     opciones = []
     for v in producto.variantes.all():
@@ -78,15 +78,36 @@ def detalle(request, slug):
             "una_sola": len(opciones) == 1 and opciones[0]["variante"].nombre == "Único",
             "en_cesta": sum(o["en_cesta"] for o in opciones),
             "relacionados": _relacionados(producto),
+            "etiqueta_opciones": _etiqueta_opciones([o["variante"].nombre for o in opciones]),
         },
     )
 
 
 def _relacionados(producto, cuantos=4):
     """Otros productos de la misma categoría (con piezas primero)."""
-    otros = Producto.objects.filter(activo=True).exclude(pk=producto.pk).con_stock()
+    otros = Producto.objects.publicados().exclude(pk=producto.pk).con_stock()
     if producto.categoria_id:
         otros = otros.filter(categoria_id=producto.categoria_id)
     otros = list(otros)
     otros.sort(key=lambda p: (p.agotado, p.nombre))
     return otros[:cuantos]
+
+
+TALLAS = {"XS", "S", "M", "L", "XL", "XXL", "CH", "G", "EG", "UNITALLA"}
+
+
+def _etiqueta_opciones(nombres):
+    """«Talla» si todas las opciones parecen tallas (30, 32, M…); si no, «Color»."""
+    if nombres and all(n.strip().isdigit() or n.strip().upper() in TALLAS for n in nombres):
+        return "Talla"
+    return "Color"
+
+
+def pagina(request, plantilla):
+    """Páginas informativas (contacto, aviso de privacidad, políticas, preguntas)."""
+    contexto = {"sucursales": Sucursal.objects.all(), "tarifas": TarifaEnvio.objects.all()}
+    return render(request, f"tienda/paginas/{plantilla}.html", contexto)
+
+
+def no_encontrada(request, exception=None):
+    return render(request, "404.html", status=404)

@@ -21,10 +21,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-sbsc)nan#n!vvo+8m!mw7ho$=@j!euq-3yv9pqh1ws@f17u9*7'
+SECRET_KEY_DESARROLLO = 'django-insecure-sbsc)nan#n!vvo+8m!mw7ho$=@j!euq-3yv9pqh1ws@f17u9*7'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
 ALLOWED_HOSTS = ['allfunks.pythonanywhere.com', 'localhost', '127.0.0.1']
 
@@ -94,6 +93,11 @@ def _cargar_env(ruta):
 
 
 _cargar_env(BASE_DIR / '.env')
+
+# En el servidor pon DJANGO_DEBUG=False y una DJANGO_SECRET_KEY propia (en el .env
+# o en el archivo WSGI). En tu computadora no hace falta: se usan los de desarrollo.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', SECRET_KEY_DESARROLLO)
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
 if os.environ.get('DB_MOTOR', 'sqlite') == 'mysql':
     try:
@@ -190,15 +194,29 @@ TIENDA_VIDEO_PORTADA = os.environ.get('TIENDA_VIDEO_PORTADA', '')
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-# Django 5.2 (el que funciona con MySQL 8.0) usa EMAIL_BACKEND;
-# MAILERS es el formato nuevo de Django 6.1. Dejamos los dos.
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# Sin EMAIL_HOST los correos solo se imprimen en la terminal (útil para probar).
+# Con Gmail: EMAIL_HOST=smtp.gmail.com, EMAIL_USUARIO=tu correo y EMAIL_CLAVE =
+# una "contraseña de aplicación" (guía: docs/correos.md).
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+if EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_PORT = int(os.environ.get('EMAIL_PUERTO', '587'))
+    EMAIL_HOST_USER = os.environ.get('EMAIL_USUARIO', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_CLAVE', '')
+    EMAIL_USE_TLS = True
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_REMITENTE', 'Citadino <no-responder@citadino.mx>')
+# A dónde te llega el aviso de cada pedido pagado (vacío = no se avisa).
+TIENDA_EMAIL_AVISOS = os.environ.get('TIENDA_EMAIL_AVISOS', '')
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Contacto que se muestra en la tienda.
+TIENDA_WHATSAPP = os.environ.get('TIENDA_WHATSAPP', '')  # ej. 5215512345678 (52 + 1 + 10 dígitos)
+TIENDA_EMAIL_CONTACTO = os.environ.get('TIENDA_EMAIL_CONTACTO', '')
+# Quién vende (aparece en el aviso de privacidad y en los términos).
+TIENDA_RESPONSABLE = os.environ.get('TIENDA_RESPONSABLE', '')
+TIENDA_DOMICILIO = os.environ.get('TIENDA_DOMICILIO', '')
+TIENDA_INSTAGRAM = os.environ.get('TIENDA_INSTAGRAM', 'https://www.instagram.com/citadino_mexico/')
 
 # Autenticación: a dónde mandar al usuario para iniciar sesión y al salir.
 LOGIN_URL = 'login'

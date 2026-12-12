@@ -7,7 +7,7 @@
     <div class="ct-panel" style="text-align: center">
       {% if pedido.estado == "pagado" %}
         <h1 style="margin-bottom: 16px">¡Gracias por tu compra!</h1>
-        <p>Recibimos tu pago. Te enviaremos la confirmación a <strong>{{ pedido.email }}</strong>.</p>
+        <p>Recibimos tu pago. Te mandamos la confirmación a <strong>{{ pedido.email }}</strong> y, cuando tu pedido salga, otro correo con tu número de guía.</p>
       {% elif pedido.estado == "en_proceso" %}
         <h1 style="margin-bottom: 16px">Estamos revisando tu pago</h1>
         <p>Mercado Pago está validando el pago. Te avisaremos por correo en cuanto se confirme.</p>

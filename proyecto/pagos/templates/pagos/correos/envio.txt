@@ -1,0 +1,8 @@
+Hola, {{ pedido.nombre }}. Tu pedido {{ numero }} ya salió.
+
+Paquetería: {{ pedido.paqueteria }}
+Número de guía: {{ pedido.guia }}
+
+Con ese número puedes rastrearlo en la página de la paquetería. Suele llegar en 2 a 5 días hábiles.
+
+Citadino · {{ sitio }}
