@@ -7,7 +7,7 @@ from pagos.stock import liberar_vencidas
 
 from pagos.models import Pedido, PedidoItem
 
-from .models import SEPARADOR_TALLA, TALLAS_CINTURON, Categoria, Producto, Sucursal, TarifaEnvio, es_talla, partir_variante
+from .models import SEPARADOR_TALLA, TALLAS_CINTURON, largo_cinturon_cm, Categoria, Producto, Sucursal, TarifaEnvio, es_talla, partir_variante
 
 
 def inicio(request):
@@ -112,7 +112,7 @@ def detalle(request, slug):
             "etiqueta_opciones": etiqueta,
             "grupos": grupos,
             "es_cinturon": es_cinturon,
-            "tallas_cinturon": [(t, round(int(t) * 2.54)) for t in TALLAS_CINTURON],
+            "tallas_cinturon": [(t, largo_cinturon_cm(t)) for t in TALLAS_CINTURON],
             "sucursales_ajuste": (
                 Sucursal.objects.filter(servicios__icontains="ajuste") if es_cinturon else []
             ),

@@ -15,6 +15,5 @@ def menu(request):
         "contacto_email": settings.TIENDA_EMAIL_CONTACTO,
         "contacto_instagram": settings.TIENDA_INSTAGRAM,
         "envio_gratis_global": envio.gratis_desde(),
-        "legal_responsable": settings.TIENDA_RESPONSABLE,
         "legal_domicilio": settings.TIENDA_DOMICILIO,
     }

@@ -90,10 +90,10 @@
         {% if es_cinturon %}
           <details class="ct-guia-tallas">
             <summary>¿Qué talla soy?</summary>
-            <p>Elige la misma talla de tu pantalón (en pulgadas). Si dudas entre dos, toma la mayor.</p>
+            <p>Elige la misma talla de tu pantalón. La medida en centímetros es el largo total del cinturón. Si dudas entre dos, toma la mayor: si te queda grande, lo ajustamos a una talla menor en sucursal.</p>
             <table class="ct-tabla">
               <thead><tr><th>Talla</th>{% for t, cm in tallas_cinturon %}<th>{{ t }}</th>{% endfor %}</tr></thead>
-              <tbody><tr><td>Cintura (cm)</td>{% for t, cm in tallas_cinturon %}<td>{{ cm }}</td>{% endfor %}</tr></tbody>
+              <tbody><tr><td>Largo (cm)</td>{% for t, cm in tallas_cinturon %}<td>{{ cm }}</td>{% endfor %}</tr></tbody>
             </table>
           </details>
         {% endif %}
@@ -119,7 +119,7 @@
     {% if es_cinturon and sucursales_ajuste %}
       <div class="ct-ajuste">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12h18M7 9v6M17 9v6"/><circle cx="12" cy="12" r="2"/></svg>
-        <p><strong>Ajuste de talla en sucursal.</strong> Si tu cinturón necesita un ajuste, te lo hacemos en {% for s in sucursales_ajuste %}{% if not forloop.first %}{% if forloop.last %} y {% else %}, {% endif %}{% endif %}{{ s.nombre }}{% endfor %}. <a href="{% url 'contacto' %}">Ver direcciones</a>.</p>
+        <p><strong>¿Te queda grande?</strong> Ajustamos tu cinturón a una talla menor en nuestras sucursales de {% for s in sucursales_ajuste %}{% if not forloop.first %}{% if forloop.last %} y {% else %}, {% endif %}{% endif %}{{ s.nombre }}{% endfor %}. <a href="{% url 'contacto' %}">Ver direcciones</a>.</p>
       </div>
     {% endif %}
 

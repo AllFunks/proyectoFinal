@@ -333,7 +333,9 @@ class AjustesDiciembreTests(TestCase):
         self.assertContains(r, "<legend>Color y talla</legend>", html=True)
         self.assertContains(r, 'aria-label="Negro, talla 34"')
         self.assertContains(r, "¿Qué talla soy?")
-        self.assertContains(r, "Ajuste de talla en sucursal")
+        self.assertContains(r, "¿Te queda grande?")
+        self.assertContains(r, "<td>105</td>", html=True)
+        self.assertContains(r, "<td>135</td>", html=True)
         self.assertContains(r, "Cholula")
         # Los colores sueltos en 0 ya no aparecen como opción.
         self.assertNotContains(r, "<span>Negro<small>")
@@ -342,3 +344,4 @@ class AjustesDiciembreTests(TestCase):
         r = self.client.get(reverse("contacto"))
         self.assertContains(r, "Ajuste de talla de cinturones")
         self.assertContains(r, "citadino.cholula@hotmail.com")
+        self.assertContains(self.client.get(reverse("privacidad")), "Citadino, con domicilio")

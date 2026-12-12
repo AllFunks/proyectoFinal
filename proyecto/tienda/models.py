@@ -10,6 +10,11 @@ TALLAS_CINTURON = ["32", "34", "36", "38", "40", "42", "44"]
 SEPARADOR_TALLA = " · "  # variante «Negro · 34» = color + talla
 
 
+def largo_cinturon_cm(talla):
+    """Largo total del cinturón según Citadino: 32 = 105 cm y +5 cm por talla (34 = 110…)."""
+    return 105 + (int(talla) - 32) // 2 * 5
+
+
 def es_talla(texto):
     return texto.strip().isdigit() or texto.strip().upper() in {"XS", "S", "M", "L", "XL", "XXL", "CH", "G", "EG", "UNITALLA"}
 
