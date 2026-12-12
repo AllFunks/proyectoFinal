@@ -1,0 +1,17 @@
+{% extends "tienda/paginas/_base.html" %}
+{% load tienda_extras %}
+{% block titulo %}Preguntas frecuentes · Citadino{% endblock %}
+{% block migas %}Preguntas frecuentes{% endblock %}
+{% block pagina_contenido %}
+<h1>Preguntas frecuentes</h1>
+<div class="ct-preguntas">
+  <details><summary>¿Cuánto cuesta el envío y cuánto tarda?</summary><p>Depende de tu estado; lo ves en el resumen al escribir tu código postal. {% if envio_gratis_global %}Es gratis en compras desde ${{ envio_gratis_global|pesos }}. {% endif %}Preparamos tu pedido en 1 a 2 días hábiles y suele llegar en 2 a 5 días hábiles más. <a href="{% url 'envios' %}">Ver costos por zona</a>.</p></details>
+  <details><summary>¿Cómo puedo pagar?</summary><p>Con tarjeta de crédito o débito, a meses con tarjetas participantes, en efectivo en OXXO, por transferencia SPEI o con tu saldo de Mercado Pago. El pago se hace en Mercado Pago: tus datos de tarjeta nunca pasan por nuestra tienda.</p></details>
+  <details><summary>Pagué en OXXO o por SPEI, ¿qué sigue?</summary><p>Te apartamos las piezas hasta 72 horas. En cuanto Mercado Pago confirme tu pago te llega un correo y preparamos tu envío.</p></details>
+  <details><summary>¿Necesito crear una cuenta?</summary><p>No. Solo pedimos tus datos de envío y un correo para mandarte la confirmación y la guía.</p></details>
+  <details><summary>¿Puedo devolver o cambiar mi compra?</summary><p>Sí. Tienes 5 días hábiles desde que la recibes para arrepentirte, y si llega con un defecto la cambiamos o te devolvemos tu dinero. <a href="{% url 'cambios' %}">Ver la política de cambios y devoluciones</a>.</p></details>
+  <details><summary>¿Cómo cuido mi pieza de piel?</summary><p>Límpiala con un paño suave y seco, evita mojarla y dejarla al sol directo, y cada pocos meses aplica una crema para piel.</p></details>
+  <details><summary>¿Qué talla de cinturón elijo?</summary><p>Manejamos tallas 32, 34, 36, 38, 40, 42 y 44: elige la misma talla de tu pantalón (32 mide 105 cm de largo y cada talla suma 5 cm). Si después lo quieres una talla menor, te lo ajustamos en nuestras sucursales.</p></details>
+  <details><summary>¿Tienen tienda física?</summary><p>{% if sucursales %}Sí: {% for s in sucursales %}{{ s.nombre }}{% if not forloop.last %}; {% endif %}{% endfor %}. <a href="{% url 'contacto' %}">Ver direcciones</a>.{% else %}Por ahora solo vendemos en línea.{% endif %}</p></details>
+</div>
+{% endblock %}

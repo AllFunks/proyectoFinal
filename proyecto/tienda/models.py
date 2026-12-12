@@ -5,12 +5,45 @@ from django.urls import reverse
 from django.utils.text import slugify
 
 
+# Tallas de cinturón que se ofrecen (pedido de Alfonso, 11 dic 2026).
+TALLAS_CINTURON = ["32", "34", "36", "38", "40", "42", "44"]
+SEPARADOR_TALLA = " · "  # variante «Negro · 34» = color + talla
+
+
+def largo_cinturon_cm(talla):
+    """Largo total del cinturón según Citadino: 32 = 105 cm y +5 cm por talla (34 = 110…)."""
+    return 105 + (int(talla) - 32) // 2 * 5
+
+
+def es_talla(texto):
+    return texto.strip().isdigit() or texto.strip().upper() in {"XS", "S", "M", "L", "XL", "XXL", "CH", "G", "EG", "UNITALLA"}
+
+
+def partir_variante(nombre):
+    """«Negro · 34» -> ("Negro", "34"); «34» -> ("", "34"); «Negro» -> ("Negro", "")."""
+    if SEPARADOR_TALLA in nombre:
+        color, talla = nombre.rsplit(SEPARADOR_TALLA, 1)
+        return color.strip(), talla.strip()
+    if es_talla(nombre):
+        return "", nombre.strip()
+    return nombre.strip(), ""
+
+
 class Categoria(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
+    visible = models.BooleanField(
+        default=True,
+        help_text="Desmárcala para ocultar la categoría y sus productos de la tienda (por ejemplo, las que aún no lanzas).",
+    )
+    orden = models.PositiveSmallIntegerField(default=0, help_text="Orden en el menú (menor = primero).")
+    imagen = models.ImageField(
+        upload_to="categorias/", blank=True,
+        help_text="Foto para el bloque «Compra por categoría» del inicio (vertical, 4:5).",
+    )
 
     class Meta:
-        ordering = ["nombre"]
+        ordering = ["orden", "nombre"]
         verbose_name = "categoría"
 
     def __str__(self):
@@ -23,6 +56,12 @@ class Categoria(models.Model):
 
 
 class ProductoQuerySet(models.QuerySet):
+    def publicados(self):
+        """Activos y de una categoría visible (o sin categoría)."""
+        return self.filter(activo=True).filter(
+            models.Q(categoria__isnull=True) | models.Q(categoria__visible=True)
+        )
+
     def con_stock(self):
         """Agrega ``stock_total`` (suma de todos sus colores/tallas) en una sola consulta."""
         return self.annotate(stock_total=Sum("variantes__stock"))
@@ -47,6 +86,16 @@ class Producto(models.Model):
         Categoria, null=True, blank=True, on_delete=models.SET_NULL, related_name="productos"
     )
     descripcion = models.TextField("descripción", blank=True)
+    material = models.CharField(
+        max_length=120, blank=True, help_text="Ej. Piel de res engrasada, costura reforzada."
+    )
+    medidas = models.CharField(max_length=80, blank=True, help_text="Ej. 11 × 9 × 1.5 cm.")
+    capacidad = models.CharField(
+        "capacidad o tallas", max_length=120, blank=True, help_text="Ej. 6 tarjetas y 2 billeteros; tallas 30 a 40."
+    )
+    cuidados = models.TextField(
+        blank=True, help_text="Si lo dejas vacío se muestra el texto general de cuidados de la piel."
+    )
     precio = models.DecimalField("precio de venta", max_digits=10, decimal_places=2)
     imagen = models.ImageField(upload_to="productos/", blank=True)
     imagen_2 = models.ImageField(
@@ -106,6 +155,23 @@ class Producto(models.Model):
     def pocas_piezas(self):
         return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
 
+    @property
+    def resumen_opciones(self):
+        """«3 colores», «7 tallas» o «2 colores · 7 tallas» para las tarjetas."""
+        colores, tallas = set(), set()
+        for v in self.variantes.all():
+            color, talla = partir_variante(v.nombre)
+            if color and color != "Único":
+                colores.add(color)
+            if talla:
+                tallas.add(talla)
+        partes = []
+        if len(colores) > 1:
+            partes.append(f"{len(colores)} colores")
+        if len(tallas) > 1:
+            partes.append(f"{len(tallas)} tallas")
+        return " · ".join(partes)
+
 
 class Variante(models.Model):
     """Un color o talla de un producto, con sus propias piezas.
@@ -158,6 +224,23 @@ class Variante(models.Model):
     @property
     def pocas_piezas(self):
         return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
+
+    @property
+    def resumen_opciones(self):
+        """«3 colores», «7 tallas» o «2 colores · 7 tallas» para las tarjetas."""
+        colores, tallas = set(), set()
+        for v in self.variantes.all():
+            color, talla = partir_variante(v.nombre)
+            if color and color != "Único":
+                colores.add(color)
+            if talla:
+                tallas.add(talla)
+        partes = []
+        if len(colores) > 1:
+            partes.append(f"{len(colores)} colores")
+        if len(tallas) > 1:
+            partes.append(f"{len(tallas)} tallas")
+        return " · ".join(partes)
 
 
 class MovimientoInventario(models.Model):
@@ -248,3 +331,36 @@ class TarifaEnvio(models.Model):
 
     def lista_estados(self):
         return [e.strip() for e in self.estados.splitlines() if e.strip()]
+
+
+class Sucursal(models.Model):
+    """Puntos de venta físicos (se muestran en Contacto)."""
+
+    nombre = models.CharField(max_length=80, help_text="Ej. Aguascalientes · Plaza San Marcos.")
+    direccion = models.CharField("dirección", max_length=250)
+    horario = models.CharField(max_length=120, blank=True)
+    telefono = models.CharField("teléfono", max_length=30, blank=True)
+    mapa = models.URLField("enlace a Google Maps", blank=True)
+    servicios = models.TextField(
+        blank=True, help_text="Uno por renglón. Ej. Ajuste de talla de cinturones.",
+    )
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "nombre"]
+        verbose_name_plural = "sucursales"
+
+    @property
+    def lista_servicios(self):
+        return [s.strip() for s in self.servicios.splitlines() if s.strip()]
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def mapa_url(self):
+        if self.mapa:
+            return self.mapa
+        from urllib.parse import quote_plus
+
+        return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(self.direccion)

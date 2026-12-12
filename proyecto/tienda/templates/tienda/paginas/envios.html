@@ -1,0 +1,21 @@
+{% extends "tienda/paginas/_base.html" %}
+{% load tienda_extras %}
+{% block titulo %}Envíos · Citadino{% endblock %}
+{% block migas %}Envíos{% endblock %}
+{% block pagina_contenido %}
+<h1>Envíos</h1>
+<p class="ct-pagina-lead">Enviamos a todo México. Preparamos tu pedido en 1 a 2 días hábiles y suele llegar en 2 a 5 días hábiles más.</p>
+{% if tarifas %}
+<h2>Costo de envío</h2>
+<p>Depende de tu estado. Incluye todos tus accesorios en una sola caja; cada bolso o mochila adicional suma un extra.</p>
+<table class="ct-tabla">
+  <thead><tr><th>Zona</th><th>Estados</th><th>Envío</th><th>Bolso extra</th></tr></thead>
+  <tbody>
+  {% for t in tarifas %}<tr><td>{{ t.nombre }}</td><td>{{ t.lista_estados|join:", " }}</td><td>${{ t.base|pesos }}</td><td>${{ t.extra_por_bolso|pesos }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if envio_gratis_global %}<p><strong>Envío gratis en compras desde ${{ envio_gratis_global|pesos }}.</strong></p>{% endif %}
+{% endif %}
+<h2>Seguimiento</h2>
+<p>Cuando tu pedido sale te mandamos un correo con la paquetería y el número de guía para que lo rastrees.</p>
+{% endblock %}

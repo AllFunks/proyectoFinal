@@ -11,7 +11,7 @@ from openpyxl import Workbook, load_workbook
 
 from . import inventario, reportes
 from .importar import aplicar, analizar
-from .models import MovimientoInventario, Producto, Variante
+from .models import Categoria, MovimientoInventario, Producto, Variante
 
 T = MovimientoInventario.Tipo
 
@@ -244,3 +244,104 @@ class DisenoTiendaTests(TestCase):
     def test_detalle_tiene_boton_de_cesta(self):
         p = producto("Tarjetero", Único=3)
         self.assertContains(self.client.get(p.get_absolute_url()), "Añadir a la cesta")
+
+
+class TiendaProfesionalTests(TestCase):
+    def test_categorias_futuras_ocultas(self):
+        visibles = list(Categoria.objects.filter(visible=True).values_list("nombre", flat=True))
+        self.assertEqual(visibles, ["Cinturones", "Billeteras", "Tarjeteros"])
+        self.assertTrue(Categoria.objects.filter(nombre="Bolsos", visible=False).exists())
+        bolsos = Categoria.objects.get(nombre="Bolsos")
+        oculto = Producto.objects.create(clave="BO-1", nombre="Bolso oculto", precio=900, categoria=bolsos)
+        Variante.objects.create(producto=oculto, nombre="Negro", stock=2)
+        r = self.client.get(reverse("tienda:catalogo"))
+        self.assertNotContains(r, "Bolso oculto")
+        self.assertContains(r, "Cinturones")
+        self.assertEqual(self.client.get(oculto.get_absolute_url()).status_code, 404)
+
+    def test_paginas_informativas(self):
+        for nombre, texto in [
+            ("contacto", "Plaza San Marcos"),
+            ("contacto", "Av. Morelos 203"),
+            ("contacto", "instagram.com/citadino_mexico"),
+            ("privacidad", "derechos ARCO"),
+            ("cambios", "5 días hábiles"),
+            ("terminos", "pesos mexicanos"),
+            ("preguntas", "¿Cómo puedo pagar?"),
+            ("envios", "$100.00"),
+            ("historia", "Nuestra historia"),
+        ]:
+            self.assertContains(self.client.get(reverse(nombre)), texto, msg_prefix=nombre)
+
+    def test_ficha_tecnica_y_etiqueta_talla(self):
+        cint = Categoria.objects.get(nombre="Cinturones")
+        p = Producto.objects.create(
+            clave="CI-1", nombre="Cinturón clásico", precio=650, categoria=cint,
+            material="Piel de res", medidas="3.5 cm de ancho", capacidad="Tallas 30 a 40",
+        )
+        for talla in ("32", "34"):
+            Variante.objects.create(producto=p, nombre=talla, stock=1)
+        r = self.client.get(p.get_absolute_url())
+        self.assertContains(r, "Piel de res")
+        self.assertContains(r, "<legend>Talla</legend>", html=False)
+        self.assertContains(r, 'property="og:title"')
+
+    def test_404_con_diseno(self):
+        with self.settings(DEBUG=False):
+            r = self.client.get("/no-existe/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "No encontramos esta página", status_code=404)
+
+    def test_aviso_de_envio_gratis(self):
+        self.assertContains(self.client.get(reverse("inicio")), "Envío gratis en compras desde $1,499")
+
+
+class AjustesDiciembreTests(TestCase):
+    """Menú «Productos», tallas de cinturón, ajuste en sucursal y correo de contacto."""
+
+    def setUp(self):
+        self.cint = Categoria.objects.get(nombre="Cinturones")
+        self.p = Producto.objects.create(clave="CI-2", nombre="Cinturón vaquero", precio=700, categoria=self.cint)
+        Variante.objects.create(producto=self.p, nombre="Negro", stock=0)
+        Variante.objects.create(producto=self.p, nombre="Café", stock=0)
+
+    def test_menu_productos_desplegable(self):
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, 'class="ct-menu-boton"')
+        self.assertContains(r, ">Productos<")
+        self.assertContains(r, "?categoria=cinturones")
+        self.assertContains(r, "Nuestra historia")
+        self.assertContains(r, "Compra por categoría")
+        self.assertContains(r, 'data-filtro="cinturones"', count=0)  # sin piezas no hay filtro de una sola categoría
+
+    def test_accion_tallas_y_detalle_por_color(self):
+        from django.contrib.auth.models import User
+
+        admin_user = User.objects.create_superuser("admin", "a@example.com", "x")
+        self.client.force_login(admin_user)
+        self.client.post(
+            reverse("admin:tienda_producto_changelist"),
+            {"action": "agregar_tallas_cinturon", "_selected_action": [self.p.pk]},
+        )
+        nombres = set(self.p.variantes.values_list("nombre", flat=True))
+        self.assertIn("Negro · 32", nombres)
+        self.assertIn("Café · 44", nombres)
+        self.assertEqual(len(nombres), 2 + 14)
+        Variante.objects.filter(producto=self.p, nombre="Negro · 34").update(stock=3)
+
+        r = self.client.get(self.p.get_absolute_url())
+        self.assertContains(r, "<legend>Color y talla</legend>", html=True)
+        self.assertContains(r, 'aria-label="Negro, talla 34"')
+        self.assertContains(r, "¿Qué talla soy?")
+        self.assertContains(r, "¿Te queda grande?")
+        self.assertContains(r, "<td>105</td>", html=True)
+        self.assertContains(r, "<td>135</td>", html=True)
+        self.assertContains(r, "Cholula")
+        # Los colores sueltos en 0 ya no aparecen como opción.
+        self.assertNotContains(r, "<span>Negro<small>")
+
+    def test_contacto_servicio_y_correo(self):
+        r = self.client.get(reverse("contacto"))
+        self.assertContains(r, "Ajuste de talla de cinturones")
+        self.assertContains(r, "citadino.cholula@hotmail.com")
+        self.assertContains(self.client.get(reverse("privacidad")), "Citadino, con domicilio")

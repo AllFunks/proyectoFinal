@@ -1,0 +1,30 @@
+{% extends "tienda/paginas/_base.html" %}
+{% block titulo %}Cambios y devoluciones · Citadino{% endblock %}
+{% block migas %}Cambios y devoluciones{% endblock %}
+{% block pagina_contenido %}
+<h1>Cambios y devoluciones</h1>
+<p class="ct-pagina-lead">Si cambias de opinión o tu pieza llega con un problema, te ayudamos. Esta política sigue la Ley Federal de Protección al Consumidor.</p>
+
+<h2>Te arrepentiste de tu compra</h2>
+<p>Tienes <strong>5 días hábiles a partir de que recibes tu pedido</strong> para cancelar la compra sin dar explicaciones (artículo 56 de la Ley Federal de Protección al Consumidor).</p>
+<ol>
+  <li>Avísanos dentro de ese plazo por correo o WhatsApp con tu número de pedido.</li>
+  <li>Envíanos la pieza sin usar, con sus etiquetas y empaque. Por ley, el costo del envío de regreso y su seguro corren por tu cuenta.</li>
+  <li>Al recibirla y revisarla, te devolvemos lo que pagaste por el producto al mismo medio de pago.</li>
+</ol>
+
+<h2>Tu pieza llegó dañada o con defecto</h2>
+<p>Si tu pieza llega dañada, incompleta o con un defecto de fabricación, avísanos dentro de los 30 días siguientes a que la recibas, con fotos del problema. Tú eliges: te mandamos otra igual, te cambiamos por otro producto o te devolvemos tu dinero. En este caso <strong>nosotros pagamos todos los envíos</strong>.</p>
+
+<h2>Cambio de color o de talla</h2>
+<p>Si quieres otro color o talla del mismo modelo, escríbenos dentro de los 5 días hábiles. Si hay piezas disponibles, te lo cambiamos; tú pagas el envío de ida y nosotros el de regreso.</p>
+
+<h2>Qué no aplica</h2>
+<ul>
+  <li>Piezas usadas, maltratadas, mojadas o personalizadas a tu pedido.</li>
+  <li>El desgaste natural de la piel con el uso.</li>
+</ul>
+
+<h2>Contacto</h2>
+<p>Escríbenos desde la página de <a href="{% url 'contacto' %}">contacto</a>. También puedes acudir a la Procuraduría Federal del Consumidor (Profeco) si lo necesitas.</p>
+{% endblock %}

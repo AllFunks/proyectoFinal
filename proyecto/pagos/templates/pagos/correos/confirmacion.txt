@@ -1,0 +1,16 @@
+{% load tienda_extras %}¡Gracias por tu compra, {{ pedido.nombre }}!
+
+Recibimos tu pago. Tu pedido {{ numero }} ya está confirmado y lo preparamos en 1 a 2 días hábiles. Te escribimos de nuevo con tu número de guía cuando salga.
+
+{% for i in items %}- {{ i.titulo }} × {{ i.cantidad }}: ${{ i.subtotal|pesos }}
+{% endfor %}- Envío: {% if pedido.costo_envio %}${{ pedido.costo_envio|pesos }}{% else %}Gratis{% endif %}
+Total: ${{ pedido.total|pesos }} MXN
+
+Enviamos a:
+{{ pedido.nombre }}
+{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}
+{{ pedido.colonia }}, CP {{ pedido.cp }}
+{{ pedido.ciudad }}, {{ pedido.estado_envio }}
+
+Citadino · Accesorios de piel hechos en México
+{{ sitio }}

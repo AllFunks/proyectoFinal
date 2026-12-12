@@ -15,7 +15,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
-from . import stock
+from . import correos, stock
 from .models import Pedido
 
 # Traducción de los estados de una order de Mercado Pago a los del pedido.
@@ -181,4 +181,6 @@ def sincronizar_order(order_id):
     pedido.mp_metodo = (pago.get("payment_method") or {}).get("type", "") or ""
     pedido.estado = ESTADOS_MP.get(estado_mp, pedido.estado)
     pedido.save()
-    return stock.al_cambiar_pago(pedido)
+    pedido = stock.al_cambiar_pago(pedido)
+    correos.confirmar_compra(pedido)
+    return pedido

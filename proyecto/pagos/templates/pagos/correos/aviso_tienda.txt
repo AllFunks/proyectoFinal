@@ -1,0 +1,6 @@
+{% load tienda_extras %}Nuevo pedido pagado: {{ numero }}
+{{ pedido.nombre }} · {{ pedido.email }} · {{ pedido.telefono }}
+{% if pedido.conflicto_stock %}OJO: se pagó cuando ya no había piezas.{% endif %}
+{% for i in items %}- {{ i.titulo }} × {{ i.cantidad }}
+{% endfor %}Total: ${{ pedido.total|pesos }} MXN
+Envío a: {{ pedido.calle }}, {{ pedido.colonia }}, CP {{ pedido.cp }}, {{ pedido.ciudad }}, {{ pedido.estado_envio }}

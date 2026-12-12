@@ -1,0 +1,8 @@
+{% extends "pagos/correos/_base.html" %}
+{% block cuerpo %}
+<h1 style="font-size:20px;font-weight:normal;margin:0 0 12px">Tu pedido va en camino</h1>
+<p style="margin:0">Hola, {{ pedido.nombre }}. Tu pedido <strong>{{ numero }}</strong> ya salió.</p>
+<p style="margin:16px 0;padding:14px 16px;background:#F6F1E7;border:1px solid #E4DACA"><strong>Paquetería:</strong> {{ pedido.paqueteria }}<br><strong>Número de guía:</strong> {{ pedido.guia }}</p>
+<p style="margin:0">Con ese número puedes rastrearlo en la página de la paquetería. Suele llegar en 2 a 5 días hábiles.</p>
+{% include "pagos/correos/_resumen.html" %}
+{% endblock %}

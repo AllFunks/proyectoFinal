@@ -1,0 +1,26 @@
+{% extends "tienda/paginas/_base.html" %}
+{% block titulo %}Aviso de privacidad · Citadino{% endblock %}
+{% block migas %}Aviso de privacidad{% endblock %}
+{% block pagina_contenido %}
+<h1>Aviso de privacidad</h1>
+<p class="ct-pagina-lead">Citadino, con domicilio en {% if legal_domicilio %}{{ legal_domicilio }}{% else %}<span class="ct-pendiente">[domicilio]</span>{% endif %}, es responsable del tratamiento de tus datos personales, de acuerdo con la ley mexicana de protección de datos personales en posesión de particulares.</p>
+
+<h2>Qué datos usamos</h2>
+<p>Nombre, correo electrónico, teléfono y dirección de envío. No pedimos datos sensibles. Los datos de tu tarjeta los recibe y protege Mercado Pago; nosotros nunca los vemos.</p>
+
+<h2>Para qué los usamos</h2>
+<p><strong>Para atender tu compra</strong> (necesarias): procesar tu pedido y tu pago, enviarlo, mandarte la confirmación y la guía, y atender cambios, devoluciones o aclaraciones.</p>
+<p><strong>Para otras cosas</strong> (opcionales): enviarte novedades y promociones solo si tú nos lo pides. Puedes negarte en cualquier momento escribiéndonos.</p>
+
+<h2>Con quién los compartimos</h2>
+<p>Solo con quien hace falta para entregarte tu compra: Mercado Pago (pago), la paquetería que lleva tu pedido y nuestro proveedor de correo. No vendemos tus datos.</p>
+
+<h2>Tus derechos</h2>
+<p>Puedes pedir acceder, corregir, cancelar u oponerte al uso de tus datos (derechos ARCO), o retirar tu consentimiento, escribiéndonos a {% if contacto_email %}{{ contacto_email }}{% else %}<span class="ct-pendiente">[correo de privacidad]</span>{% endif %} con tu nombre, lo que pides y una copia de tu identificación. Te respondemos en un máximo de 20 días hábiles.</p>
+
+<h2>Cookies</h2>
+<p>Usamos solo las cookies necesarias para que funcione tu cesta y tu sesión. No usamos cookies de publicidad.</p>
+
+<h2>Cambios a este aviso</h2>
+<p>Si cambia, lo publicamos en esta página. Última actualización: 11 de diciembre de 2026.</p>
+{% endblock %}

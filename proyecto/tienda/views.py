@@ -7,7 +7,7 @@ from pagos.stock import liberar_vencidas
 
 from pagos.models import Pedido, PedidoItem
 
-from .models import Categoria, Producto
+from .models import SEPARADOR_TALLA, TALLAS_CINTURON, largo_cinturon_cm, Categoria, Producto, Sucursal, TarifaEnvio, es_talla, partir_variante
 
 
 def inicio(request):
@@ -18,19 +18,31 @@ def inicio(request):
         .values_list("variante__producto")
         .annotate(n=Sum("cantidad"))
     )
-    productos = list(Producto.objects.filter(activo=True).con_stock().select_related("categoria"))
+    productos = list(
+        Producto.objects.publicados().con_stock().select_related("categoria").prefetch_related("variantes")
+    )
     productos.sort(key=lambda p: (p.agotado, -vendidos.get(p.pk, 0), p.nombre))
+    productos = productos[:8]
+    # Los 2 más vendidos (con ventas reales) llevan la etiqueta «Más vendido».
+    for i, p in enumerate(productos):
+        p.mas_vendido = i < 2 and vendidos.get(p.pk, 0) > 0 and not p.agotado
+    categorias = list(Categoria.objects.filter(visible=True))
     return render(
         request,
         "tienda/inicio.html",
-        {"productos": productos[:8], "video_portada": settings.TIENDA_VIDEO_PORTADA},
+        {
+            "productos": productos,
+            "categorias_inicio": categorias[:4],
+            "filtros_inicio": [c for c in categorias if any(p.categoria_id == c.pk for p in productos)],
+            "video_portada": settings.TIENDA_VIDEO_PORTADA,
+        },
     )
 
 
 def catalogo(request):
     liberar_vencidas()
     productos = (
-        Producto.objects.filter(activo=True)
+        Producto.objects.publicados()
         .con_stock()
         .select_related("categoria")
         .prefetch_related("variantes")
@@ -50,8 +62,8 @@ def catalogo(request):
         "tienda/catalogo.html",
         {
             "productos": productos,
-            "categorias": Categoria.objects.filter(productos__activo=True).distinct(),
-            "categoria_obj": Categoria.objects.filter(slug=categoria).first() if categoria else None,
+            "categorias": Categoria.objects.filter(visible=True),
+            "categoria_obj": Categoria.objects.filter(slug=categoria, visible=True).first() if categoria else None,
             "consulta": consulta,
             "categoria_actual": categoria,
             "solo_disponibles": bool(request.GET.get("disponibles")),
@@ -61,13 +73,32 @@ def catalogo(request):
 
 def detalle(request, slug):
     liberar_vencidas()
-    producto = get_object_or_404(Producto.objects.con_stock(), slug=slug, activo=True)
+    producto = get_object_or_404(Producto.objects.publicados().con_stock(), slug=slug)
     cesta = Cesta(request)
     opciones = []
-    for v in producto.variantes.all():
+    variantes = list(producto.variantes.all())
+    if any(SEPARADOR_TALLA in v.nombre for v in variantes):
+        # Ya tiene tallas por color: los colores sueltos sin piezas ya no se ofrecen.
+        variantes = [v for v in variantes if SEPARADOR_TALLA in v.nombre or v.stock > 0]
+    for v in variantes:
         en_cesta = cesta.cantidad_de(v)
         opciones.append({"variante": v, "en_cesta": en_cesta, "puede_agregar": max(v.stock - en_cesta, 0)})
     elegida = next((o for o in opciones if o["puede_agregar"]), None)
+    etiqueta = _etiqueta_opciones([o["variante"].nombre for o in opciones])
+    grupos = []
+    if etiqueta == "Color y talla":
+        # Un renglón por color con sus tallas: «Negro: 32 34 36…».
+        por_color = {}
+        for o in opciones:
+            color, talla = partir_variante(o["variante"].nombre)
+            o["talla"] = talla
+            if color not in por_color:
+                por_color[color] = {"color": color, "opciones": []}
+                grupos.append(por_color[color])
+            por_color[color]["opciones"].append(o)
+        for g in grupos:
+            g["opciones"].sort(key=lambda o: (len(o["talla"]), o["talla"]))
+    es_cinturon = bool(producto.categoria and producto.categoria.slug == "cinturones")
     return render(
         request,
         "tienda/detalle.html",
@@ -78,15 +109,42 @@ def detalle(request, slug):
             "una_sola": len(opciones) == 1 and opciones[0]["variante"].nombre == "Único",
             "en_cesta": sum(o["en_cesta"] for o in opciones),
             "relacionados": _relacionados(producto),
+            "etiqueta_opciones": etiqueta,
+            "grupos": grupos,
+            "es_cinturon": es_cinturon,
+            "tallas_cinturon": [(t, largo_cinturon_cm(t)) for t in TALLAS_CINTURON],
+            "sucursales_ajuste": (
+                Sucursal.objects.filter(servicios__icontains="ajuste") if es_cinturon else []
+            ),
         },
     )
 
 
 def _relacionados(producto, cuantos=4):
     """Otros productos de la misma categoría (con piezas primero)."""
-    otros = Producto.objects.filter(activo=True).exclude(pk=producto.pk).con_stock()
+    otros = Producto.objects.publicados().exclude(pk=producto.pk).con_stock()
     if producto.categoria_id:
         otros = otros.filter(categoria_id=producto.categoria_id)
     otros = list(otros)
     otros.sort(key=lambda p: (p.agotado, p.nombre))
     return otros[:cuantos]
+
+
+def _etiqueta_opciones(nombres):
+    """«Talla» si todas las opciones parecen tallas (30, 32, M…); «Color y talla»
+    si son del tipo «Negro · 34»; si no, «Color»."""
+    if nombres and all(es_talla(n) for n in nombres):
+        return "Talla"
+    if nombres and all(SEPARADOR_TALLA in n for n in nombres):
+        return "Color y talla"
+    return "Color"
+
+
+def pagina(request, plantilla):
+    """Páginas informativas (contacto, aviso de privacidad, políticas, preguntas)."""
+    contexto = {"sucursales": Sucursal.objects.all(), "tarifas": TarifaEnvio.objects.all()}
+    return render(request, f"tienda/paginas/{plantilla}.html", contexto)
+
+
+def no_encontrada(request, exception=None):
+    return render(request, "404.html", status=404)

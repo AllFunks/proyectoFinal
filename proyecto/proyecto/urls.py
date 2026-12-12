@@ -29,7 +29,16 @@ urlpatterns = [
     path("cesta/", include("cesta.urls")),
     path("tareas/", include("todo.urls")),
     path("", tienda_views.inicio, name="inicio"),
+    path("contacto/", tienda_views.pagina, {"plantilla": "contacto"}, name="contacto"),
+    path("nuestra-historia/", tienda_views.pagina, {"plantilla": "historia"}, name="historia"),
+    path("preguntas-frecuentes/", tienda_views.pagina, {"plantilla": "preguntas"}, name="preguntas"),
+    path("envios/", tienda_views.pagina, {"plantilla": "envios"}, name="envios"),
+    path("cambios-y-devoluciones/", tienda_views.pagina, {"plantilla": "cambios"}, name="cambios"),
+    path("terminos/", tienda_views.pagina, {"plantilla": "terminos"}, name="terminos"),
+    path("aviso-de-privacidad/", tienda_views.pagina, {"plantilla": "privacidad"}, name="privacidad"),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+handler404 = "tienda.views.no_encontrada"

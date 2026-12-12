@@ -1,0 +1,7 @@
+{% extends "pagos/correos/_base.html" %}
+{% block cuerpo %}
+<h1 style="font-size:20px;font-weight:normal;margin:0 0 12px">¡Gracias por tu compra, {{ pedido.nombre }}!</h1>
+<p style="margin:0">Recibimos tu pago. Tu pedido <strong>{{ numero }}</strong> ya está confirmado y lo preparamos en 1 a 2 días hábiles. Te escribimos de nuevo con tu número de guía cuando salga.</p>
+{% include "pagos/correos/_resumen.html" %}
+<p style="margin:20px 0 0;font-size:13px;color:#5B6178">¿Dudas? Responde este correo o escríbenos por WhatsApp.</p>
+{% endblock %}

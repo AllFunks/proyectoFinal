@@ -123,4 +123,79 @@
     selEstado.addEventListener("change", actualizar);
     actualizar();
   }
+
+  // ---------- Franja de anuncios: rota cada 4 s ----------
+  var anuncios = document.querySelector("[data-anuncios]");
+  if (anuncios) {
+    var frases = anuncios.querySelectorAll("span");
+    var actual = 0;
+    anuncios.classList.add("js");
+    if (frases.length) { frases[0].classList.add("activo"); }
+    var quieto = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (frases.length > 1 && !quieto) {
+      setInterval(function () {
+        frases[actual].classList.remove("activo");
+        actual = (actual + 1) % frases.length;
+        frases[actual].classList.add("activo");
+      }, 4000);
+    }
+  }
+
+  // ---------- Encabezado compacto al bajar ----------
+  var marcarScroll = function () { document.body.classList.toggle("ct-scroll", window.scrollY > 40); };
+  window.addEventListener("scroll", marcarScroll, { passive: true });
+  marcarScroll();
+
+  // ---------- Secciones y tarjetas que aparecen al hacer scroll ----------
+  if ("IntersectionObserver" in window) {
+    document.documentElement.classList.add("js-revelar");
+    var observador = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add("visible"); observador.unobserve(e.target); }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    document.querySelectorAll(".ct-revelar").forEach(function (el) { observador.observe(el); });
+    document.querySelectorAll(".ct-rejilla .ct-tarjeta").forEach(function (el, i) {
+      el.style.transitionDelay = (i % 4) * 80 + "ms";
+      observador.observe(el);
+    });
+  }
+})();
+
+// Menú «Productos»: en pantallas táctiles el primer toque abre las categorías.
+(function () {
+  document.querySelectorAll("[data-desplegable]").forEach(function (li) {
+    var boton = li.querySelector(".ct-menu-boton");
+    var tactil = window.matchMedia("(hover: none)");
+    function fijar(abierto) {
+      li.classList.toggle("abierto", abierto);
+      boton.setAttribute("aria-expanded", abierto ? "true" : "false");
+    }
+    boton.addEventListener("click", function (e) {
+      if (tactil.matches && !li.classList.contains("abierto")) { e.preventDefault(); fijar(true); }
+    });
+    li.addEventListener("mouseenter", function () { boton.setAttribute("aria-expanded", "true"); });
+    li.addEventListener("mouseleave", function () { fijar(false); });
+    document.addEventListener("click", function (e) { if (!li.contains(e.target)) fijar(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { fijar(false); } });
+  });
+})();
+
+// «Lo más buscado»: filtrar por categoría sin recargar.
+(function () {
+  var grupo = document.querySelector("[data-filtros]");
+  var rejilla = document.querySelector("[data-filtrable]");
+  if (!grupo || !rejilla) return;
+  grupo.addEventListener("click", function (e) {
+    var boton = e.target.closest("[data-filtro]");
+    if (!boton) return;
+    var filtro = boton.getAttribute("data-filtro");
+    grupo.querySelectorAll("[data-filtro]").forEach(function (b) { b.setAttribute("aria-pressed", b === boton ? "true" : "false"); });
+    rejilla.querySelectorAll(".ct-tarjeta").forEach(function (t) {
+      var ver = !filtro || t.getAttribute("data-categoria") === filtro;
+      t.classList.toggle("ct-oculta", !ver);
+      t.classList.remove("ct-entra");
+      if (ver) { void t.offsetWidth; t.classList.add("ct-entra"); }
+    });
+  });
 })();

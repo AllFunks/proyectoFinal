@@ -1,0 +1,32 @@
+{% extends "tienda/paginas/_base.html" %}
+{% block titulo %}Contacto y sucursales · Citadino{% endblock %}
+{% block migas %}Contacto{% endblock %}
+{% block pagina_contenido %}
+<h1>Contacto</h1>
+<p class="ct-pagina-lead">Escríbenos con cualquier duda sobre un producto, tu pedido o un envío. Respondemos de lunes a sábado.</p>
+<div class="ct-contacto-canales">
+  {% if contacto_whatsapp %}<a class="ct-canal" href="https://wa.me/{{ contacto_whatsapp }}" target="_blank" rel="noopener"><strong>WhatsApp</strong><span>Escríbenos y te respondemos ahí mismo</span></a>{% endif %}
+  {% if contacto_email %}<a class="ct-canal" href="mailto:{{ contacto_email }}"><strong>Correo</strong><span>{{ contacto_email }}</span></a>{% endif %}
+  {% if contacto_instagram %}<a class="ct-canal" href="{{ contacto_instagram }}" target="_blank" rel="noopener"><strong>Instagram</strong><span>@citadino_mexico</span></a>{% endif %}
+</div>
+{% if sucursales %}
+<h2>Sucursales</h2>
+<p>Ven a conocer las piezas en persona.{% if sucursales.0.lista_servicios %} También ajustamos la talla de tu cinturón.{% endif %}</p>
+<div class="ct-sucursales">
+  {% for s in sucursales %}
+  <div class="ct-sucursal">
+    <h3>{{ s.nombre }}</h3>
+    <p>{{ s.direccion }}</p>
+    {% if s.horario %}<p>{{ s.horario }}</p>{% endif %}
+    {% if s.telefono %}<p><a href="tel:{{ s.telefono }}">{{ s.telefono }}</a></p>{% endif %}
+    {% if s.lista_servicios %}
+    <ul class="ct-servicios">
+      {% for servicio in s.lista_servicios %}<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>{{ servicio }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <a class="ct-enlace" href="{{ s.mapa_url }}" target="_blank" rel="noopener">Cómo llegar</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "todo/layout.html" %}
+{% block content %}
+<article class="ct-pagina ct-revelar">
+  <p class="ct-pagina-migas"><a href="{% url 'inicio' %}">Inicio</a> / {% block migas %}{% endblock %}</p>
+  {% block pagina_contenido %}{% endblock %}
+</article>
+{% endblock %}
