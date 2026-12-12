@@ -40,14 +40,41 @@
   </div>
 </section>
 
-<section class="ct-contenedor ct-seccion ct-revelar" id="lo-mas-buscado">
-  <h2 class="ct-seccion-titulo">Lo más buscado</h2>
+{% if categorias_inicio %}
+<section class="ct-contenedor ct-seccion ct-revelar" aria-labelledby="titulo-categorias" style="padding-bottom: 0">
+  <div class="ct-encabezado-seccion">
+    <div class="ct-ceja">Compra por categoría</div>
+    <h2 id="titulo-categorias" class="ct-seccion-titulo">Encuentra tu pieza</h2>
+  </div>
+  <div class="ct-categorias">
+    {% for c in categorias_inicio %}
+      <a class="ct-categoria ct-categoria-{{ forloop.counter }}" href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}">
+        {% if c.imagen %}<img src="{{ c.imagen.url }}" alt="" loading="lazy">{% endif %}
+        <span class="ct-categoria-texto"><strong>{{ c.nombre }}</strong><span>Ver colección</span></span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="ct-contenedor ct-seccion ct-revelar ct-mas-buscado" id="lo-mas-buscado" aria-labelledby="titulo-buscado">
+  <div class="ct-encabezado-seccion">
+    <div class="ct-ceja">Favoritos de nuestros clientes</div>
+    <h2 id="titulo-buscado" class="ct-seccion-titulo">Lo más buscado</h2>
+    <p>Las piezas que más se llevan, en piel genuina hecha en México.</p>
+  </div>
   {% if productos %}
-    <div class="ct-rejilla">
+    {% if filtros_inicio|length > 1 %}
+    <div class="ct-filtros" role="group" aria-label="Filtrar por categoría" data-filtros>
+      <button type="button" class="ct-chip" aria-pressed="true" data-filtro="">Todo</button>
+      {% for c in filtros_inicio %}<button type="button" class="ct-chip" aria-pressed="false" data-filtro="{{ c.slug }}">{{ c.nombre }}</button>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="ct-rejilla" data-filtrable>
       {% for p in productos %}{% include "tienda/_tarjeta.html" with p=p %}{% endfor %}
     </div>
     <div style="text-align: center; margin-top: 48px">
-      <a class="ct-btn-borde" href="{% url 'tienda:catalogo' %}">Ver todos los productos</a>
+      <a class="ct-btn" href="{% url 'tienda:catalogo' %}">Ver todos los productos</a>
     </div>
   {% else %}
     <p class="text-secondary" style="text-align: center">Muy pronto verás aquí nuestros productos.</p>

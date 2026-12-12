@@ -37,12 +37,18 @@
       </a>
       <nav aria-label="Principal" style="flex: 1 1 auto">
         <ul class="ct-menu">
-          {% for c in menu_categorias %}
-            <li><a href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}" {% if request.GET.categoria == c.slug %}aria-current="page"{% endif %}>{{ c.nombre }}</a></li>
-          {% empty %}
-            <li><a href="{% url 'tienda:catalogo' %}">Tienda</a></li>
-          {% endfor %}
-          <li><a href="{% url 'historia' %}">Nuestra historia</a></li>
+          <li class="ct-menu-desplegable" data-desplegable>
+            <a href="{% url 'tienda:catalogo' %}" class="ct-menu-boton" aria-haspopup="true" aria-expanded="false" {% if request.resolver_match.url_name == 'catalogo' %}aria-current="page"{% endif %}>Productos<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+            <div class="ct-submenu">
+              <ul>
+                {% for c in menu_categorias %}
+                  <li><a href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}">{{ c.nombre }}</a></li>
+                {% endfor %}
+                <li class="ct-submenu-todo"><a href="{% url 'tienda:catalogo' %}">Ver todo</a></li>
+              </ul>
+            </div>
+          </li>
+          <li><a href="{% url 'historia' %}" {% if request.resolver_match.url_name == 'historia' %}aria-current="page"{% endif %}>Nuestra historia</a></li>
         </ul>
       </nav>
       <div class="ct-iconos">

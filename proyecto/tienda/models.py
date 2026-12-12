@@ -5,6 +5,25 @@ from django.urls import reverse
 from django.utils.text import slugify
 
 
+# Tallas de cinturón que se ofrecen (pedido de Alfonso, 11 dic 2026).
+TALLAS_CINTURON = ["32", "34", "36", "38", "40", "42", "44"]
+SEPARADOR_TALLA = " · "  # variante «Negro · 34» = color + talla
+
+
+def es_talla(texto):
+    return texto.strip().isdigit() or texto.strip().upper() in {"XS", "S", "M", "L", "XL", "XXL", "CH", "G", "EG", "UNITALLA"}
+
+
+def partir_variante(nombre):
+    """«Negro · 34» -> ("Negro", "34"); «34» -> ("", "34"); «Negro» -> ("Negro", "")."""
+    if SEPARADOR_TALLA in nombre:
+        color, talla = nombre.rsplit(SEPARADOR_TALLA, 1)
+        return color.strip(), talla.strip()
+    if es_talla(nombre):
+        return "", nombre.strip()
+    return nombre.strip(), ""
+
+
 class Categoria(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
@@ -13,6 +32,10 @@ class Categoria(models.Model):
         help_text="Desmárcala para ocultar la categoría y sus productos de la tienda (por ejemplo, las que aún no lanzas).",
     )
     orden = models.PositiveSmallIntegerField(default=0, help_text="Orden en el menú (menor = primero).")
+    imagen = models.ImageField(
+        upload_to="categorias/", blank=True,
+        help_text="Foto para el bloque «Compra por categoría» del inicio (vertical, 4:5).",
+    )
 
     class Meta:
         ordering = ["orden", "nombre"]
@@ -127,6 +150,23 @@ class Producto(models.Model):
     def pocas_piezas(self):
         return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
 
+    @property
+    def resumen_opciones(self):
+        """«3 colores», «7 tallas» o «2 colores · 7 tallas» para las tarjetas."""
+        colores, tallas = set(), set()
+        for v in self.variantes.all():
+            color, talla = partir_variante(v.nombre)
+            if color and color != "Único":
+                colores.add(color)
+            if talla:
+                tallas.add(talla)
+        partes = []
+        if len(colores) > 1:
+            partes.append(f"{len(colores)} colores")
+        if len(tallas) > 1:
+            partes.append(f"{len(tallas)} tallas")
+        return " · ".join(partes)
+
 
 class Variante(models.Model):
     """Un color o talla de un producto, con sus propias piezas.
@@ -179,6 +219,23 @@ class Variante(models.Model):
     @property
     def pocas_piezas(self):
         return 0 < self.stock <= settings.TIENDA_AVISO_POCAS_PIEZAS
+
+    @property
+    def resumen_opciones(self):
+        """«3 colores», «7 tallas» o «2 colores · 7 tallas» para las tarjetas."""
+        colores, tallas = set(), set()
+        for v in self.variantes.all():
+            color, talla = partir_variante(v.nombre)
+            if color and color != "Único":
+                colores.add(color)
+            if talla:
+                tallas.add(talla)
+        partes = []
+        if len(colores) > 1:
+            partes.append(f"{len(colores)} colores")
+        if len(tallas) > 1:
+            partes.append(f"{len(tallas)} tallas")
+        return " · ".join(partes)
 
 
 class MovimientoInventario(models.Model):
@@ -279,11 +336,18 @@ class Sucursal(models.Model):
     horario = models.CharField(max_length=120, blank=True)
     telefono = models.CharField("teléfono", max_length=30, blank=True)
     mapa = models.URLField("enlace a Google Maps", blank=True)
+    servicios = models.TextField(
+        blank=True, help_text="Uno por renglón. Ej. Ajuste de talla de cinturones.",
+    )
     orden = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ["orden", "nombre"]
         verbose_name_plural = "sucursales"
+
+    @property
+    def lista_servicios(self):
+        return [s.strip() for s in self.servicios.splitlines() if s.strip()]
 
     def __str__(self):
         return self.nombre

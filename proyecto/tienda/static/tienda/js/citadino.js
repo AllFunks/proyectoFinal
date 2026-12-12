@@ -161,3 +161,41 @@
     });
   }
 })();
+
+// Menú «Productos»: en pantallas táctiles el primer toque abre las categorías.
+(function () {
+  document.querySelectorAll("[data-desplegable]").forEach(function (li) {
+    var boton = li.querySelector(".ct-menu-boton");
+    var tactil = window.matchMedia("(hover: none)");
+    function fijar(abierto) {
+      li.classList.toggle("abierto", abierto);
+      boton.setAttribute("aria-expanded", abierto ? "true" : "false");
+    }
+    boton.addEventListener("click", function (e) {
+      if (tactil.matches && !li.classList.contains("abierto")) { e.preventDefault(); fijar(true); }
+    });
+    li.addEventListener("mouseenter", function () { boton.setAttribute("aria-expanded", "true"); });
+    li.addEventListener("mouseleave", function () { fijar(false); });
+    document.addEventListener("click", function (e) { if (!li.contains(e.target)) fijar(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { fijar(false); } });
+  });
+})();
+
+// «Lo más buscado»: filtrar por categoría sin recargar.
+(function () {
+  var grupo = document.querySelector("[data-filtros]");
+  var rejilla = document.querySelector("[data-filtrable]");
+  if (!grupo || !rejilla) return;
+  grupo.addEventListener("click", function (e) {
+    var boton = e.target.closest("[data-filtro]");
+    if (!boton) return;
+    var filtro = boton.getAttribute("data-filtro");
+    grupo.querySelectorAll("[data-filtro]").forEach(function (b) { b.setAttribute("aria-pressed", b === boton ? "true" : "false"); });
+    rejilla.querySelectorAll(".ct-tarjeta").forEach(function (t) {
+      var ver = !filtro || t.getAttribute("data-categoria") === filtro;
+      t.classList.toggle("ct-oculta", !ver);
+      t.classList.remove("ct-entra");
+      if (ver) { void t.offsetWidth; t.classList.add("ct-entra"); }
+    });
+  });
+})();

@@ -11,6 +11,7 @@
   <details><summary>¿Necesito crear una cuenta?</summary><p>No. Solo pedimos tus datos de envío y un correo para mandarte la confirmación y la guía.</p></details>
   <details><summary>¿Puedo devolver o cambiar mi compra?</summary><p>Sí. Tienes 5 días hábiles desde que la recibes para arrepentirte, y si llega con un defecto la cambiamos o te devolvemos tu dinero. <a href="{% url 'cambios' %}">Ver la política de cambios y devoluciones</a>.</p></details>
   <details><summary>¿Cómo cuido mi pieza de piel?</summary><p>Límpiala con un paño suave y seco, evita mojarla y dejarla al sol directo, y cada pocos meses aplica una crema para piel.</p></details>
+  <details><summary>¿Qué talla de cinturón elijo?</summary><p>Manejamos tallas 32, 34, 36, 38, 40, 42 y 44: elige la misma talla de tu pantalón. Si necesitas un ajuste, te lo hacemos en nuestras sucursales.</p></details>
   <details><summary>¿Tienen tienda física?</summary><p>{% if sucursales %}Sí: {% for s in sucursales %}{{ s.nombre }}{% if not forloop.last %}; {% endif %}{% endfor %}. <a href="{% url 'contacto' %}">Ver direcciones</a>.{% else %}Por ahora solo vendemos en línea.{% endif %}</p></details>
 </div>
 {% endblock %}

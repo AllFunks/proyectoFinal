@@ -32,7 +32,10 @@ def aplicar(apps, schema_editor):
 
     Sucursal = apps.get_model("tienda", "Sucursal")
     for orden, (nombre, direccion) in enumerate(SUCURSALES):
-        Sucursal.objects.get_or_create(nombre=nombre, defaults={"direccion": direccion, "orden": orden})
+        Sucursal.objects.get_or_create(
+            nombre=nombre,
+            defaults={"direccion": direccion, "orden": orden, "servicios": "Ajuste de talla de cinturones"},
+        )
 
     TarifaEnvio = apps.get_model("tienda", "TarifaEnvio")
     for zona, (antes, ahora) in TARIFAS.items():

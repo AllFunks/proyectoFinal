@@ -1,6 +1,6 @@
 {% load tienda_extras %}
 {# Tarjeta de producto. Uso: {% include "tienda/_tarjeta.html" with p=producto %} #}
-<a class="ct-tarjeta {% if p.agotado %}ct-agotado{% endif %}" href="{{ p.get_absolute_url }}">
+<a class="ct-tarjeta {% if p.agotado %}ct-agotado{% endif %}" href="{{ p.get_absolute_url }}" data-categoria="{{ p.categoria.slug|default:'' }}">
   <div class="ct-foto">
     {% if p.imagen %}
       <img src="{{ p.imagen.url }}" alt="{{ p.nombre }}" loading="lazy">
@@ -10,10 +10,13 @@
     {% if p.imagen_2 %}
       <img class="ct-foto-alt" src="{{ p.imagen_2.url }}" alt="" aria-hidden="true" loading="lazy">
     {% endif %}
-    {% if p.agotado %}<span class="ct-etiqueta">Agotado</span>{% elif p.pocas_piezas %}<span class="ct-etiqueta">{% if p.stock == 1 %}¡Última pieza!{% else %}¡Últimas {{ p.stock }} piezas!{% endif %}</span>{% endif %}
+    {% if p.agotado %}<span class="ct-etiqueta">Agotado</span>{% elif p.mas_vendido %}<span class="ct-etiqueta ct-etiqueta-oro">Más vendido</span>{% elif p.pocas_piezas %}<span class="ct-etiqueta">{% if p.stock == 1 %}¡Última pieza!{% else %}¡Últimas {{ p.stock }} piezas!{% endif %}</span>{% endif %}
+    {% if not p.agotado %}<span class="ct-foto-accion" aria-hidden="true">Ver producto</span>{% endif %}
   </div>
   <div class="ct-tarjeta-texto">
+    {% if p.categoria %}<div class="ct-tarjeta-cat">{{ p.categoria.nombre }}</div>{% endif %}
     <div class="ct-tarjeta-nombre">{{ p.nombre }}</div>
     <div class="ct-tarjeta-precio">${{ p.precio|pesos }} MXN</div>
+    {% with r=p.resumen_opciones %}{% if r %}<div class="ct-tarjeta-opciones">{{ r }}</div>{% endif %}{% endwith %}
   </div>
 </a>

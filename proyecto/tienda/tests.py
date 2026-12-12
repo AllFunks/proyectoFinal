@@ -294,3 +294,51 @@ class TiendaProfesionalTests(TestCase):
 
     def test_aviso_de_envio_gratis(self):
         self.assertContains(self.client.get(reverse("inicio")), "Envío gratis en compras desde $1,499")
+
+
+class AjustesDiciembreTests(TestCase):
+    """Menú «Productos», tallas de cinturón, ajuste en sucursal y correo de contacto."""
+
+    def setUp(self):
+        self.cint = Categoria.objects.get(nombre="Cinturones")
+        self.p = Producto.objects.create(clave="CI-2", nombre="Cinturón vaquero", precio=700, categoria=self.cint)
+        Variante.objects.create(producto=self.p, nombre="Negro", stock=0)
+        Variante.objects.create(producto=self.p, nombre="Café", stock=0)
+
+    def test_menu_productos_desplegable(self):
+        r = self.client.get(reverse("inicio"))
+        self.assertContains(r, 'class="ct-menu-boton"')
+        self.assertContains(r, ">Productos<")
+        self.assertContains(r, "?categoria=cinturones")
+        self.assertContains(r, "Nuestra historia")
+        self.assertContains(r, "Compra por categoría")
+        self.assertContains(r, 'data-filtro="cinturones"', count=0)  # sin piezas no hay filtro de una sola categoría
+
+    def test_accion_tallas_y_detalle_por_color(self):
+        from django.contrib.auth.models import User
+
+        admin_user = User.objects.create_superuser("admin", "a@example.com", "x")
+        self.client.force_login(admin_user)
+        self.client.post(
+            reverse("admin:tienda_producto_changelist"),
+            {"action": "agregar_tallas_cinturon", "_selected_action": [self.p.pk]},
+        )
+        nombres = set(self.p.variantes.values_list("nombre", flat=True))
+        self.assertIn("Negro · 32", nombres)
+        self.assertIn("Café · 44", nombres)
+        self.assertEqual(len(nombres), 2 + 14)
+        Variante.objects.filter(producto=self.p, nombre="Negro · 34").update(stock=3)
+
+        r = self.client.get(self.p.get_absolute_url())
+        self.assertContains(r, "<legend>Color y talla</legend>", html=True)
+        self.assertContains(r, 'aria-label="Negro, talla 34"')
+        self.assertContains(r, "¿Qué talla soy?")
+        self.assertContains(r, "Ajuste de talla en sucursal")
+        self.assertContains(r, "Cholula")
+        # Los colores sueltos en 0 ya no aparecen como opción.
+        self.assertNotContains(r, "<span>Negro<small>")
+
+    def test_contacto_servicio_y_correo(self):
+        r = self.client.get(reverse("contacto"))
+        self.assertContains(r, "Ajuste de talla de cinturones")
+        self.assertContains(r, "citadino.cholula@hotmail.com")

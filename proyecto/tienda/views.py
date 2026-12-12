@@ -7,7 +7,7 @@ from pagos.stock import liberar_vencidas
 
 from pagos.models import Pedido, PedidoItem
 
-from .models import Categoria, Producto, Sucursal, TarifaEnvio
+from .models import SEPARADOR_TALLA, TALLAS_CINTURON, Categoria, Producto, Sucursal, TarifaEnvio, es_talla, partir_variante
 
 
 def inicio(request):
@@ -18,12 +18,24 @@ def inicio(request):
         .values_list("variante__producto")
         .annotate(n=Sum("cantidad"))
     )
-    productos = list(Producto.objects.publicados().con_stock().select_related("categoria"))
+    productos = list(
+        Producto.objects.publicados().con_stock().select_related("categoria").prefetch_related("variantes")
+    )
     productos.sort(key=lambda p: (p.agotado, -vendidos.get(p.pk, 0), p.nombre))
+    productos = productos[:8]
+    # Los 2 más vendidos (con ventas reales) llevan la etiqueta «Más vendido».
+    for i, p in enumerate(productos):
+        p.mas_vendido = i < 2 and vendidos.get(p.pk, 0) > 0 and not p.agotado
+    categorias = list(Categoria.objects.filter(visible=True))
     return render(
         request,
         "tienda/inicio.html",
-        {"productos": productos[:8], "video_portada": settings.TIENDA_VIDEO_PORTADA},
+        {
+            "productos": productos,
+            "categorias_inicio": categorias[:4],
+            "filtros_inicio": [c for c in categorias if any(p.categoria_id == c.pk for p in productos)],
+            "video_portada": settings.TIENDA_VIDEO_PORTADA,
+        },
     )
 
 
@@ -64,10 +76,29 @@ def detalle(request, slug):
     producto = get_object_or_404(Producto.objects.publicados().con_stock(), slug=slug)
     cesta = Cesta(request)
     opciones = []
-    for v in producto.variantes.all():
+    variantes = list(producto.variantes.all())
+    if any(SEPARADOR_TALLA in v.nombre for v in variantes):
+        # Ya tiene tallas por color: los colores sueltos sin piezas ya no se ofrecen.
+        variantes = [v for v in variantes if SEPARADOR_TALLA in v.nombre or v.stock > 0]
+    for v in variantes:
         en_cesta = cesta.cantidad_de(v)
         opciones.append({"variante": v, "en_cesta": en_cesta, "puede_agregar": max(v.stock - en_cesta, 0)})
     elegida = next((o for o in opciones if o["puede_agregar"]), None)
+    etiqueta = _etiqueta_opciones([o["variante"].nombre for o in opciones])
+    grupos = []
+    if etiqueta == "Color y talla":
+        # Un renglón por color con sus tallas: «Negro: 32 34 36…».
+        por_color = {}
+        for o in opciones:
+            color, talla = partir_variante(o["variante"].nombre)
+            o["talla"] = talla
+            if color not in por_color:
+                por_color[color] = {"color": color, "opciones": []}
+                grupos.append(por_color[color])
+            por_color[color]["opciones"].append(o)
+        for g in grupos:
+            g["opciones"].sort(key=lambda o: (len(o["talla"]), o["talla"]))
+    es_cinturon = bool(producto.categoria and producto.categoria.slug == "cinturones")
     return render(
         request,
         "tienda/detalle.html",
@@ -78,7 +109,13 @@ def detalle(request, slug):
             "una_sola": len(opciones) == 1 and opciones[0]["variante"].nombre == "Único",
             "en_cesta": sum(o["en_cesta"] for o in opciones),
             "relacionados": _relacionados(producto),
-            "etiqueta_opciones": _etiqueta_opciones([o["variante"].nombre for o in opciones]),
+            "etiqueta_opciones": etiqueta,
+            "grupos": grupos,
+            "es_cinturon": es_cinturon,
+            "tallas_cinturon": [(t, round(int(t) * 2.54)) for t in TALLAS_CINTURON],
+            "sucursales_ajuste": (
+                Sucursal.objects.filter(servicios__icontains="ajuste") if es_cinturon else []
+            ),
         },
     )
 
@@ -93,13 +130,13 @@ def _relacionados(producto, cuantos=4):
     return otros[:cuantos]
 
 
-TALLAS = {"XS", "S", "M", "L", "XL", "XXL", "CH", "G", "EG", "UNITALLA"}
-
-
 def _etiqueta_opciones(nombres):
-    """«Talla» si todas las opciones parecen tallas (30, 32, M…); si no, «Color»."""
-    if nombres and all(n.strip().isdigit() or n.strip().upper() in TALLAS for n in nombres):
+    """«Talla» si todas las opciones parecen tallas (30, 32, M…); «Color y talla»
+    si son del tipo «Negro · 34»; si no, «Color»."""
+    if nombres and all(es_talla(n) for n in nombres):
         return "Talla"
+    if nombres and all(SEPARADOR_TALLA in n for n in nombres):
+        return "Color y talla"
     return "Color"
 
 

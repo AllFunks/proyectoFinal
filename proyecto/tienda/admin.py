@@ -10,7 +10,10 @@ from django.utils.html import format_html
 
 from . import inventario, reportes
 from .importar import aplicar, analizar, exportar_excel
-from .models import Categoria, MovimientoInventario, Producto, Variante, CodigoPostal, Sucursal, TarifaEnvio
+from .models import (
+    SEPARADOR_TALLA, TALLAS_CINTURON, Categoria, CodigoPostal, MovimientoInventario, Producto, Sucursal,
+    TarifaEnvio, Variante, partir_variante,
+)
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -24,6 +27,7 @@ def _descarga(contenido, nombre):
 @admin.register(Categoria)
 class CategoriaAdmin(admin.ModelAdmin):
     list_display = ("nombre", "visible", "orden", "slug")
+    fields = ("nombre", "slug", "visible", "orden", "imagen")
     list_editable = ("visible", "orden")
     prepopulated_fields = {"slug": ("nombre",)}
 
@@ -70,9 +74,32 @@ class ProductoAdmin(admin.ModelAdmin):
         ("Envío", {"fields": ("tamano_envio",)}),
     )
     change_list_template = "admin/tienda/producto/change_list.html"
+    actions = ["agregar_tallas_cinturon"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).con_stock().prefetch_related("variantes")
+
+    @admin.action(description="Agregar tallas de cinturón (32 a 44) a cada color")
+    def agregar_tallas_cinturon(self, request, queryset):
+        creadas = 0
+        for producto in queryset:
+            colores = []
+            for v in producto.variantes.all():
+                color, talla = partir_variante(v.nombre)
+                if color and color != "Único" and color not in colores:
+                    colores.append(color)
+            nombres = [f"{c}{SEPARADOR_TALLA}{t}" for c in colores for t in TALLAS_CINTURON] or TALLAS_CINTURON
+            existentes = set(producto.variantes.values_list("nombre", flat=True))
+            for orden, nombre in enumerate(nombres):
+                if nombre not in existentes:
+                    Variante.objects.create(producto=producto, nombre=nombre, stock=0, orden=orden)
+                    creadas += 1
+        self.message_user(
+            request,
+            f"Se crearon {creadas} tallas con 0 piezas. Captura sus existencias con una entrada de inventario. "
+            "Los colores sin talla que se queden en 0 ya no se muestran en la tienda.",
+            messages.SUCCESS,
+        )
 
     @admin.display(description="Existencias", ordering="stock_total")
     def existencias(self, obj):
@@ -289,5 +316,5 @@ class TarifaEnvioAdmin(admin.ModelAdmin):
 
 @admin.register(Sucursal)
 class SucursalAdmin(admin.ModelAdmin):
-    list_display = ("nombre", "direccion", "horario", "telefono", "orden")
+    list_display = ("nombre", "direccion", "horario", "telefono", "servicios", "orden")
     list_editable = ("orden",)

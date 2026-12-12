@@ -55,6 +55,26 @@
           <input type="hidden" name="variante" value="{{ elegida.variante.pk }}">
           <div>{% include "tienda/_stock.html" with p=elegida.variante %}</div>
         {% else %}
+          {% if grupos %}
+          <fieldset class="ct-opciones ct-opciones-tallas">
+            <legend>{{ etiqueta_opciones }}</legend>
+            {% for g in grupos %}
+              <div class="ct-grupo-talla">
+                <span class="ct-grupo-color">{{ g.color }}</span>
+                <div class="ct-grupo-botones">
+                {% for o in g.opciones %}
+                  <label class="ct-opcion">
+                    <input type="radio" name="variante" value="{{ o.variante.pk }}" data-max="{{ o.puede_agregar }}"
+                           {% if o == elegida %}checked{% endif %} {% if not o.puede_agregar %}disabled{% endif %}
+                           aria-label="{{ g.color }}, talla {{ o.talla }}">
+                    <span>{{ o.talla }}<small>{% if o.variante.agotado %}agotado{% elif o.variante.pocas_piezas %}últimas {{ o.variante.stock }}{% endif %}</small></span>
+                  </label>
+                {% endfor %}
+                </div>
+              </div>
+            {% endfor %}
+          </fieldset>
+          {% else %}
           <fieldset class="ct-opciones">
             <legend>{{ etiqueta_opciones }}</legend>
             {% for o in opciones %}
@@ -65,6 +85,17 @@
               </label>
             {% endfor %}
           </fieldset>
+          {% endif %}
+        {% endif %}
+        {% if es_cinturon %}
+          <details class="ct-guia-tallas">
+            <summary>¿Qué talla soy?</summary>
+            <p>Elige la misma talla de tu pantalón (en pulgadas). Si dudas entre dos, toma la mayor.</p>
+            <table class="ct-tabla">
+              <thead><tr><th>Talla</th>{% for t, cm in tallas_cinturon %}<th>{{ t }}</th>{% endfor %}</tr></thead>
+              <tbody><tr><td>Cintura (cm)</td>{% for t, cm in tallas_cinturon %}<td>{{ cm }}</td>{% endfor %}</tr></tbody>
+            </table>
+          </details>
         {% endif %}
         <div class="ct-comprar">
           <div class="ct-cantidad" data-cantidad>
@@ -83,6 +114,13 @@
     {% endif %}
     {% if en_cesta %}
       <p class="ct-nota" style="margin: 0">Tienes {{ en_cesta }} en tu <a href="{% url 'cesta:ver' %}">cesta</a>.</p>
+    {% endif %}
+
+    {% if es_cinturon and sucursales_ajuste %}
+      <div class="ct-ajuste">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12h18M7 9v6M17 9v6"/><circle cx="12" cy="12" r="2"/></svg>
+        <p><strong>Ajuste de talla en sucursal.</strong> Si tu cinturón necesita un ajuste, te lo hacemos en {% for s in sucursales_ajuste %}{% if not forloop.first %}{% if forloop.last %} y {% else %}, {% endif %}{% endif %}{{ s.nombre }}{% endfor %}. <a href="{% url 'contacto' %}">Ver direcciones</a>.</p>
+      </div>
     {% endif %}
 
     <div class="ct-acordeon">

@@ -212,7 +212,7 @@ TIENDA_EMAIL_AVISOS = os.environ.get('TIENDA_EMAIL_AVISOS', '')
 
 # Contacto que se muestra en la tienda.
 TIENDA_WHATSAPP = os.environ.get('TIENDA_WHATSAPP', '')  # 10 dígitos (ej. 5512345678); se antepone 52
-TIENDA_EMAIL_CONTACTO = os.environ.get('TIENDA_EMAIL_CONTACTO', '')
+TIENDA_EMAIL_CONTACTO = os.environ.get('TIENDA_EMAIL_CONTACTO', 'citadino.cholula@hotmail.com')
 # Quién vende (aparece en el aviso de privacidad y en los términos).
 TIENDA_RESPONSABLE = os.environ.get('TIENDA_RESPONSABLE', '')
 TIENDA_DOMICILIO = os.environ.get('TIENDA_DOMICILIO', '')
