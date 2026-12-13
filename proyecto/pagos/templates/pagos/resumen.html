@@ -33,11 +33,11 @@
     {% for item in pedido.items.all %}
       <div class="ct-fila"><span>{{ item.titulo }} × {{ item.cantidad }}</span><span>${{ item.subtotal|pesos }}</span></div>
     {% endfor %}
-    {% if pedido.costo_envio %}<div class="ct-fila"><span>Envío</span><span>${{ pedido.costo_envio|pesos }}</span></div>{% elif pedido.calle %}<div class="ct-fila"><span>Envío</span><span>Gratis</span></div>{% endif %}
+    {% if pedido.recoge_en_sucursal %}<div class="ct-fila"><span>Recoger en sucursal</span><span>Gratis</span></div>{% elif pedido.costo_envio %}<div class="ct-fila"><span>Envío</span><span>${{ pedido.costo_envio|pesos }}</span></div>{% elif pedido.calle %}<div class="ct-fila"><span>Envío</span><span>Gratis</span></div>{% endif %}
     <div class="ct-fila-total ct-fila"><span>Total</span><span>${{ pedido.total|pesos }} MXN</span></div>
     <div class="ct-ayuda" style="margin-top: 8px; line-height: 1.6">
       <strong style="color: var(--marino)">{{ pedido.nombre }}</strong><br>{{ pedido.email }}{% if pedido.telefono %} · {{ pedido.telefono }}{% endif %}
-      {% if pedido.calle %}<br>{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}<br>{{ pedido.colonia }}, {{ pedido.cp }}<br>{{ pedido.ciudad }}, {{ pedido.estado_envio }}{% endif %}
+      {% if pedido.recoge_en_sucursal and pedido.sucursal %}<br>Recoges en <strong>{{ pedido.sucursal.nombre }}</strong><br>{{ pedido.sucursal.direccion }}{% elif pedido.calle %}<br>{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}<br>{{ pedido.colonia }}, {{ pedido.cp }}<br>{{ pedido.ciudad }}, {{ pedido.estado_envio }}{% endif %}
     </div>
   </aside>
 </div>

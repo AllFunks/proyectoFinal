@@ -119,7 +119,7 @@ class DireccionYCodigoPostalTests(TestCase):
         r = self.client.post(reverse("cesta:confirmar"), {"nombre": "Ana", "email": "ana@example.com"})
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Pedido.objects.exists())
-        self.assertContains(r, "Datos de envío")
+        self.assertContains(r, "Datos de entrega")
 
     def test_cp_invalido(self):
         r = self.client.post(reverse("cesta:confirmar"), {**DATOS_ENVIO, "cp": "123"})

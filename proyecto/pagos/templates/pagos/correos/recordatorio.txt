@@ -1,0 +1,13 @@
+Hola, {{ pedido.nombre }}.
+
+Vimos que tu pedido {{ numero }} no se terminó de pagar. Si tuviste algún problema con la tarjeta, puedes intentarlo de nuevo, pagar a meses o en efectivo en OXXO:
+
+{{ url_pagar }}
+
+Las piezas se venden por existencia: te las apartamos de nuevo en cuanto vuelvas a pagar, si siguen disponibles.
+
+{% include "pagos/correos/_resumen.txt" %}
+¿Necesitas ayuda? Responde este correo. Si ya no lo quieres, ignora este mensaje.
+
+Citadino · Accesorios de piel hechos en México
+{{ sitio }}

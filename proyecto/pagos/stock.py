@@ -99,7 +99,22 @@ def liberar_vencidas():
     for pedido in vencidos:
         if liberar(pedido, nota="Venció el apartado sin pago"):
             liberados += 1
+    _recordatorios_de_vez_en_cuando()
     return liberados
+
+
+def _recordatorios_de_vez_en_cuando():
+    """Revisa pedidos sin pagar como máximo cada 15 minutos, aprovechando las
+    visitas a la tienda (así no hace falta una tarea programada)."""
+    from django.core.cache import cache
+
+    from .correos import recordar_pagos_pendientes
+
+    if cache.add("citadino_recordatorios", True, timeout=15 * 60):
+        try:
+            recordar_pagos_pendientes()
+        except Exception:  # noqa: BLE001 - nunca debe tumbar la tienda
+            log.exception("Falló la revisión de recordatorios de pago")
 
 
 def al_cambiar_pago(pedido):

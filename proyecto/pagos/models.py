@@ -34,11 +34,26 @@ class Pedido(models.Model):
     estado_envio = models.CharField("estado", max_length=60, blank=True)
     referencias = models.CharField("referencias para el repartidor", max_length=200, blank=True)
     costo_envio = models.DecimalField("envío", max_digits=8, decimal_places=2, default=0)
+
+    class Entrega(models.TextChoices):
+        DOMICILIO = "domicilio", "Envío a domicilio"
+        SUCURSAL = "sucursal", "Recoger en sucursal"
+
+    entrega = models.CharField(max_length=12, choices=Entrega.choices, default=Entrega.DOMICILIO)
+    sucursal = models.ForeignKey(
+        "tienda.Sucursal", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="pedidos", help_text="Dónde lo recoge el cliente (si eligió recoger en sucursal).",
+    )
+    listo_recoger = models.DateTimeField("avisado: listo para recoger", null=True, blank=True)
     # Envío físico (lo capturas en el admin al mandar el paquete).
     paqueteria = models.CharField("paquetería", max_length=60, blank=True)
     guia = models.CharField("número de guía", max_length=80, blank=True)
     enviado = models.DateTimeField("enviado el", null=True, blank=True)
     correo_confirmacion = models.DateTimeField("correo de confirmación enviado", null=True, blank=True)
+    correo_recordatorio = models.DateTimeField(
+        "recordatorio de pago enviado", null=True, blank=True,
+        help_text="Correo al cliente que dejó su pedido sin pagar.",
+    )
     estado = models.CharField(
         max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
     )
@@ -77,6 +92,14 @@ class Pedido(models.Model):
     @property
     def total(self):
         return self.subtotal + self.costo_envio
+
+    @property
+    def recoge_en_sucursal(self):
+        return self.entrega == self.Entrega.SUCURSAL
+
+    @property
+    def numero(self):
+        return self.referencia.hex[:8].upper()
 
 
 class PedidoItem(models.Model):

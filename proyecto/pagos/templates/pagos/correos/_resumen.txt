@@ -1,0 +1,12 @@
+{% load tienda_extras %}{% for i in items %}- {{ i.titulo }} × {{ i.cantidad }}: ${{ i.subtotal|pesos }}
+{% endfor %}- {% if pedido.recoge_en_sucursal %}Recoger en sucursal{% else %}Envío{% endif %}: {% if pedido.costo_envio %}${{ pedido.costo_envio|pesos }}{% else %}Gratis{% endif %}
+Total: ${{ pedido.total|pesos }} MXN
+{% if pedido.recoge_en_sucursal %}
+Lo recoges en:
+{{ pedido.sucursal.nombre }}
+{{ pedido.sucursal.direccion }}{% else %}
+Enviamos a:
+{{ pedido.nombre }}
+{{ pedido.calle }}{% if pedido.interior %}, {{ pedido.interior }}{% endif %}
+{{ pedido.colonia }}, CP {{ pedido.cp }}
+{{ pedido.ciudad }}, {{ pedido.estado_envio }}{% endif %}

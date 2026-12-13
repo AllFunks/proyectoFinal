@@ -4,5 +4,5 @@
 <p style="margin:0">{{ pedido.nombre }} · {{ pedido.email }} · {{ pedido.telefono }}</p>
 {% if pedido.conflicto_stock %}<p style="color:#A4262C"><strong>Ojo: se pagó cuando ya no había piezas. Revisa el pedido.</strong></p>{% endif %}
 {% include "pagos/correos/_resumen.html" %}
-<p style="margin:16px 0 0;font-size:13px">Cuando lo mandes, captura la paquetería y la guía en el admin y usa «Marcar como enviado y avisar al cliente».</p>
+<p style="margin:16px 0 0;font-size:13px">{% if pedido.recoge_en_sucursal %}Lo recoge en {{ pedido.sucursal.nombre }}. Cuando esté ahí, usa en el admin «Avisar que está listo para recoger».{% else %}Cuando lo mandes, captura la paquetería y la guía en el admin y usa «Marcar como enviado y avisar al cliente».{% endif %}</p>
 {% endblock %}

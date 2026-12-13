@@ -4,6 +4,7 @@ from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from pagos import stock
@@ -11,7 +12,7 @@ from pagos.forms import DatosEnvioForm
 from pagos.models import Pedido, PedidoItem
 from tienda import envio
 from tienda.inventario import StockInsuficiente
-from tienda.models import CodigoPostal, Variante
+from tienda.models import CodigoPostal, Sucursal, Variante, VisitaDiaria
 
 from .cesta import Cesta
 
@@ -64,6 +65,10 @@ def agregar(request):
     cesta = Cesta(request)
     pedidas = _cantidad(request)
     antes = cesta.cantidad_de(variante)
+    hoy = timezone.localdate().isoformat()
+    if request.session.get("cesta_dia") != hoy and not variante.agotado:
+        request.session["cesta_dia"] = hoy
+        VisitaDiaria.sumar("cestas")
     ahora = cesta.agregar(variante, pedidas)
     if variante.agotado:
         messages.error(request, f"Lo sentimos, «{variante}» está agotado.")
@@ -115,7 +120,10 @@ def confirmar(request):
     subtotal = Cesta.total(lineas)
     form = DatosEnvioForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        costo_envio = envio.calcular(form.cleaned_data["estado_envio"], lineas, subtotal)
+        if form.cleaned_data["entrega"] == Pedido.Entrega.SUCURSAL:
+            costo_envio = 0
+        else:
+            costo_envio = envio.calcular(form.cleaned_data["estado_envio"], lineas, subtotal)
         try:
             with transaction.atomic():
                 pedido = Pedido.objects.create(**form.cleaned_data, costo_envio=costo_envio)
@@ -146,6 +154,7 @@ def confirmar(request):
             "subtotal": subtotal,
             "costos_envio": envio.costos_por_estado(lineas, subtotal),
             "minutos_apartado": settings.TIENDA_RESERVA_MINUTOS,
+            "sucursales": Sucursal.objects.all(),
         },
     )
 

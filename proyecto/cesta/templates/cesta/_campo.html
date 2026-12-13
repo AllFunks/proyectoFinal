@@ -1,0 +1,6 @@
+<div class="ct-campo {% if ancho or campo.name in 'email calle referencias sucursal' %}ct-campo-ancho{% endif %}">
+  <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+  {{ campo }}
+  {% if campo.name == "cp" %}<span class="ct-ayuda" id="cp-ayuda" aria-live="polite">Colonia, ciudad y estado se llenan solos.</span>{% endif %}
+  {% for e in campo.errors %}<span class="ct-error">{{ e }}</span>{% endfor %}
+</div>

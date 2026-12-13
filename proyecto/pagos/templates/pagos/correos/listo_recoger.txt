@@ -1,0 +1,13 @@
+Hola, {{ pedido.nombre }}.
+
+Tu pedido {{ numero }} ya está listo para recoger en:
+{{ pedido.sucursal.nombre }}
+{{ pedido.sucursal.direccion }}{% if pedido.sucursal.horario %}
+{{ pedido.sucursal.horario }}{% endif %}
+Cómo llegar: {{ pedido.sucursal.mapa_url }}
+
+Menciona tu número de pedido {{ numero }} y el nombre de quien compró.
+
+{% include "pagos/correos/_resumen.txt" %}
+Citadino · Accesorios de piel hechos en México
+{{ sitio }}

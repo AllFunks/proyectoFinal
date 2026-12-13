@@ -222,3 +222,111 @@ class CorreosTests(TestCase):
         sin_guia.refresh_from_db()
         self.assertIsNotNone(pedido.enviado)
         self.assertIsNone(sin_guia.enviado)
+
+
+@override_settings(SITE_URL="https://citadino.example", TIENDA_RECORDATORIO_HORAS=2)
+class RecordatorioSucursalIndicadoresTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def _viejo(self, pedido, horas):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        Pedido.objects.filter(pk=pedido.pk).update(creado=timezone.now() - timedelta(hours=horas))
+        pedido.refresh_from_db()
+        return pedido
+
+    def test_recordatorio_una_vez_y_no_si_ya_compro(self):
+        from django.core import mail
+
+        from . import correos
+
+        pendiente = self._viejo(crear_pedido(), 3)
+        reciente = crear_pedido()  # menos de 2 horas: todavía no
+        otro = self._viejo(Pedido.objects.create(nombre="Luis", email="luis@example.com"), 5)
+        PedidoItem.objects.create(pedido=otro, titulo="Cinturón", precio_unitario=Decimal("700"), cantidad=1)
+        Pedido.objects.create(nombre="Luis", email="luis@example.com", estado=Pedido.Estado.PAGADO)
+
+        self.assertEqual(correos.recordar_pagos_pendientes(), 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ana@example.com"])
+        self.assertIn(f"/pagos/pedido/{pendiente.referencia}/", mail.outbox[0].body)
+        self.assertEqual(correos.recordar_pagos_pendientes(), 0)  # no se repite
+        reciente.refresh_from_db()
+        self.assertIsNone(reciente.correo_recordatorio)
+
+    def test_no_recuerda_ficha_oxxo_ni_pagados(self):
+        from . import correos
+
+        oxxo = self._viejo(crear_pedido(), 3)
+        Pedido.objects.filter(pk=oxxo.pk).update(mp_payment_id="PAY9")
+        pagado = self._viejo(crear_pedido(), 3)
+        Pedido.objects.filter(pk=pagado.pk).update(estado=Pedido.Estado.PAGADO)
+        self.assertEqual(correos.recordar_pagos_pendientes(), 0)
+
+    def test_recoger_en_sucursal_sin_envio(self):
+        from django.contrib.auth.models import User
+        from django.core import mail
+
+        from tienda.models import Producto, Sucursal, Variante
+
+        p = Producto.objects.create(clave="CI-9", nombre="Cinturón", precio=Decimal("700"))
+        v = Variante.objects.create(producto=p, nombre="Negro · 34", stock=2)
+        cholula = Sucursal.objects.get(nombre="Cholula")
+        self.client.post(reverse("cesta:agregar"), {"variante": v.pk, "cantidad": 1})
+        # Sin sucursal elegida no avanza.
+        r = self.client.post(reverse("cesta:confirmar"), {
+            "email": "ana@example.com", "nombre": "Ana", "telefono": "5512345678", "entrega": "sucursal",
+        })
+        self.assertContains(r, "Elige en qué sucursal lo recoges.")
+        r = self.client.post(reverse("cesta:confirmar"), {
+            "email": "ana@example.com", "nombre": "Ana", "telefono": "5512345678",
+            "entrega": "sucursal", "sucursal": cholula.pk,
+        })
+        pedido = Pedido.objects.get()
+        self.assertRedirects(r, reverse("pagos:resumen", args=[pedido.referencia]))
+        self.assertEqual(pedido.costo_envio, 0)
+        self.assertEqual(pedido.sucursal, cholula)
+        self.assertEqual(pedido.calle, "")
+        self.assertContains(self.client.get(r.url), "Recoges en")
+
+        Pedido.objects.filter(pk=pedido.pk).update(estado=Pedido.Estado.PAGADO)
+        self.client.force_login(User.objects.create_superuser("admin", "a@example.com", "x"))
+        self.client.post(reverse("admin:pagos_pedido_changelist"),
+                         {"action": "avisar_listo_recoger", "_selected_action": [pedido.pk]})
+        pedido.refresh_from_db()
+        self.assertIsNotNone(pedido.listo_recoger)
+        self.assertIn("listo para recoger", mail.outbox[-1].subject)
+        self.assertIn("Av. Morelos 203", mail.outbox[-1].body)
+
+    def test_indicadores_y_visitas(self):
+        from django.contrib.auth.models import User
+
+        from tienda.models import VisitaDiaria
+
+        self.client.get(reverse("inicio"), HTTP_USER_AGENT="Mozilla/5.0")
+        self.client.get(reverse("contacto"), HTTP_USER_AGENT="Mozilla/5.0")  # misma visita
+        self.client.get(reverse("inicio"), HTTP_USER_AGENT="Googlebot")
+        self.assertEqual(VisitaDiaria.objects.get().visitas, 1)
+
+        pagado = crear_pedido()  # 1,700
+        Pedido.objects.filter(pk=pagado.pk).update(estado=Pedido.Estado.PAGADO)
+        crear_pedido()  # sin pagar
+        from . import indicadores
+
+        k = indicadores.calcular(30)
+        self.assertEqual(k["ventas"], Decimal("1700.00"))
+        self.assertEqual(k["pagados"], 1)
+        self.assertEqual(k["ticket"], Decimal("1700.00"))
+        self.assertEqual(k["conversion"], 100.0)
+        self.assertEqual(k["abandono_pago"], 50.0)
+
+        self.client.force_login(User.objects.create_superuser("admin", "a@example.com", "x"))
+        self.assertContains(self.client.get(reverse("admin:index")), "Ticket promedio")
+        r = self.client.get(reverse("admin:pagos_indicadores") + "?dias=90")
+        self.assertContains(r, "Lo más vendido")
+        self.assertContains(r, "Cartera")

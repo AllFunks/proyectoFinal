@@ -51,6 +51,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'tienda.middleware.contar_visitas',
 ]
 
 ROOT_URLCONF = 'proyecto.urls'
@@ -209,6 +210,8 @@ else:
 DEFAULT_FROM_EMAIL = os.environ.get('EMAIL_REMITENTE', 'Citadino <no-responder@citadino.mx>')
 # A dónde te llega el aviso de cada pedido pagado (vacío = no se avisa).
 TIENDA_EMAIL_AVISOS = os.environ.get('TIENDA_EMAIL_AVISOS', '')
+# Horas sin pagar antes de mandar el recordatorio («¿Terminamos tu compra?»).
+TIENDA_RECORDATORIO_HORAS = int(os.environ.get('TIENDA_RECORDATORIO_HORAS', '2'))
 
 # Contacto que se muestra en la tienda.
 TIENDA_WHATSAPP = os.environ.get('TIENDA_WHATSAPP', '')  # 10 dígitos (ej. 5512345678); se antepone 52
