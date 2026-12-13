@@ -30,13 +30,17 @@
   };
   miniaturas.forEach(function (m) { m.addEventListener("click", function () { verFoto(m); }); });
   // Al elegir un color, se muestra su foto (si tiene una marcada con ese color).
+  var fotoDeColor = function (r) {
+    var color = r.dataset.color;
+    var m = Array.prototype.find.call(miniaturas, function (x) { return x.dataset.color && color.indexOf(x.dataset.color) === 0; });
+    if (m) { verFoto(m); }
+  };
   document.querySelectorAll('input[name="variante"][data-color]').forEach(function (r) {
-    r.addEventListener("change", function () {
-      var color = r.dataset.color;
-      var m = Array.prototype.find.call(miniaturas, function (x) { return x.dataset.color && color.indexOf(x.dataset.color) === 0; });
-      if (m) { verFoto(m); }
-    });
+    r.addEventListener("change", function () { fotoDeColor(r); });
   });
+  // Al abrir la página, la foto principal es la del color que ya viene elegido.
+  var yaElegido = document.querySelector('input[name="variante"][data-color]:checked');
+  if (principal && yaElegido) { fotoDeColor(yaElegido); }
 
   // ---------- Cantidad con − / + ----------
   document.querySelectorAll("[data-cantidad]").forEach(function (caja) {
@@ -222,6 +226,223 @@
       t.classList.toggle("ct-oculta", !ver);
       t.classList.remove("ct-entra");
       if (ver) { void t.offsetWidth; t.classList.add("ct-entra"); }
+    });
+  });
+})();
+
+// Carga: quita la bienvenida, muestra las fotos al terminar de cargar y una barra dorada al cambiar de página.
+(function () {
+  var raiz = document.documentElement;
+  if (raiz.classList.contains("ct-con-intro")) {
+    var inicio = Date.now();
+    var listo = function () {
+      // Deja ver el trazo del logo al menos 1.2 s, aunque la página cargue antes.
+      setTimeout(function () { raiz.classList.add("ct-listo"); }, Math.max(0, 1200 - (Date.now() - inicio)));
+    };
+    if (document.readyState === "complete") listo(); else window.addEventListener("load", listo);
+  }
+
+  document.querySelectorAll(".ct-foto > img:not(.ct-foto-alt)").forEach(function (img) {
+    if (img.complete && img.naturalWidth) return;
+    var foto = img.parentElement;
+    foto.classList.add("ct-cargando");
+    var fin = function () { foto.classList.remove("ct-cargando"); };
+    img.addEventListener("load", fin);
+    img.addEventListener("error", fin);
+  });
+
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.target === "_blank" || a.hasAttribute("download")) return;
+    var url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+    document.body.classList.add("ct-navegando");
+  });
+  document.addEventListener("submit", function (e) {
+    if (!e.defaultPrevented && e.target.target !== "_blank") document.body.classList.add("ct-navegando");
+  });
+  // Al volver con «Atrás» el navegador puede restaurar la página con la barra puesta.
+  window.addEventListener("pageshow", function () { document.body.classList.remove("ct-navegando"); });
+})();
+
+// Encabezado: en el inicio queda transparente sobre el video; en todas las páginas se esconde al bajar y vuelve al subir.
+(function () {
+  var cuerpo = document.body;
+  var aviso = document.querySelector(".ct-aviso");
+  var franja = document.getElementById("ct-busqueda");
+  var ultimo = window.scrollY;
+  var pendiente = false;
+  var actualizar = function () {
+    pendiente = false;
+    var y = window.scrollY;
+    if (cuerpo.classList.contains("ct-inicio") && aviso) {
+      cuerpo.style.setProperty("--ct-alto-aviso", Math.max(0, aviso.offsetHeight - y) + "px");
+    }
+    var abierto = (franja && !franja.hidden) || document.querySelector(".ct-menu-desplegable.abierto");
+    if (abierto || y < 160) cuerpo.classList.remove("ct-header-oculto");
+    else if (y > ultimo + 6) cuerpo.classList.add("ct-header-oculto");
+    else if (y < ultimo - 6) cuerpo.classList.remove("ct-header-oculto");
+    if (Math.abs(y - ultimo) > 6) ultimo = y;
+  };
+  window.addEventListener("scroll", function () {
+    if (!pendiente) { pendiente = true; requestAnimationFrame(actualizar); }
+  }, { passive: true });
+  actualizar();
+})();
+
+// Inicio editorial: las fotos de cada colección se mueven un poco más lento que la página.
+(function () {
+  var fotos = document.querySelectorAll("[data-paralaje]");
+  if (!fotos.length || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  var mover = function () {
+    var alto = window.innerHeight;
+    fotos.forEach(function (img) {
+      var caja = img.parentElement.getBoundingClientRect();
+      if (caja.bottom < 0 || caja.top > alto) return;
+      var avance = (caja.top + caja.height / 2 - alto / 2) / alto; // -1 … 1
+      img.style.transform = "translate3d(0," + (avance * -6).toFixed(2) + "%,0)";
+    });
+  };
+  var pendiente = false;
+  window.addEventListener("scroll", function () {
+    if (!pendiente) { pendiente = true; requestAnimationFrame(function () { pendiente = false; mover(); }); }
+  }, { passive: true });
+  window.addEventListener("resize", mover);
+  mover();
+})();
+
+// Detalle: zoom al pasar el cursor y visor a pantalla completa.
+(function () {
+  var marco = document.querySelector(".ct-galeria .ct-foto[data-zoom]");
+  var datos = document.getElementById("galeria-fotos");
+  if (!marco || !datos) return;
+  var principal = marco.querySelector("[data-foto-principal]");
+  var fotos = JSON.parse(datos.textContent).map(function (f) { return f.url; });
+  var fino = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+  marco.addEventListener("mousemove", function (e) {
+    if (!fino.matches || e.target.closest("[data-ampliar]")) { marco.classList.remove("ct-zoom"); return; }
+    var r = marco.getBoundingClientRect();
+    principal.style.transformOrigin = ((e.clientX - r.left) / r.width * 100) + "% " + ((e.clientY - r.top) / r.height * 100) + "%";
+    marco.classList.add("ct-zoom");
+  });
+  marco.addEventListener("mouseleave", function () { marco.classList.remove("ct-zoom"); });
+
+  var visor = document.querySelector("[data-visor]");
+  var img = visor.querySelector("img");
+  var cuenta = visor.querySelector("[data-visor-cuenta]");
+  var actual = 0, regreso = null;
+  var ver = function (i) {
+    actual = (i + fotos.length) % fotos.length;
+    img.src = fotos[actual];
+    cuenta.textContent = fotos.length > 1 ? (actual + 1) + " / " + fotos.length : "";
+  };
+  var abrir = function () {
+    var i = fotos.indexOf(new URL(principal.src, location.href).pathname);
+    ver(i < 0 ? 0 : i);
+    regreso = document.activeElement;
+    visor.hidden = false;
+    void visor.offsetWidth;
+    visor.classList.add("abierto");
+    document.documentElement.style.overflow = "hidden";
+    visor.querySelector("[data-visor-cerrar]").focus();
+  };
+  var cerrar = function () {
+    visor.classList.remove("abierto");
+    document.documentElement.style.overflow = "";
+    setTimeout(function () { visor.hidden = true; }, 350);
+    if (regreso) regreso.focus();
+  };
+  marco.addEventListener("click", abrir);
+  visor.querySelector("[data-visor-cerrar]").addEventListener("click", cerrar);
+  visor.addEventListener("click", function (e) { if (e.target === visor) cerrar(); });
+  visor.querySelectorAll("[data-visor-paso]").forEach(function (b) {
+    b.addEventListener("click", function () { ver(actual + parseInt(b.dataset.visorPaso, 10)); });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (visor.hidden) return;
+    if (e.key === "Escape") cerrar();
+    else if (e.key === "ArrowLeft") ver(actual - 1);
+    else if (e.key === "ArrowRight") ver(actual + 1);
+  });
+  // Deslizar con el dedo en el celular.
+  var x0 = null;
+  visor.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  visor.addEventListener("touchend", function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) ver(actual + (dx < 0 ? 1 : -1));
+    x0 = null;
+  });
+})();
+
+// Cesta lateral: «Añadir a la cesta» agrega sin salir de la página y abre el panel.
+(function () {
+  var panel = document.querySelector("[data-panel-cesta]");
+  if (!panel || !window.fetch) return;
+  var icono = document.querySelector("[data-icono-cesta]");
+  var regreso = null;
+  var $ = function (s) { return panel.querySelector(s); };
+
+  var abrir = function () {
+    regreso = document.activeElement;
+    panel.classList.add("abierto");
+    panel.setAttribute("aria-hidden", "false");
+    document.documentElement.style.overflow = "hidden";
+    setTimeout(function () { $(".ct-panel-cesta-cab [data-cerrar-panel]").focus(); }, 50);
+  };
+  var cerrar = function () {
+    panel.classList.remove("abierto");
+    panel.setAttribute("aria-hidden", "true");
+    document.documentElement.style.overflow = "";
+    if (regreso) regreso.focus();
+  };
+  panel.querySelectorAll("[data-cerrar-panel]").forEach(function (b) { b.addEventListener("click", cerrar); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && panel.classList.contains("abierto")) cerrar(); });
+
+  var palomita = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var pintar = function (d) {
+    var aviso = $("[data-panel-aviso]");
+    aviso.classList.toggle("error", !d.ok);
+    aviso.innerHTML = (d.ok ? palomita : "") + "<span></span>";
+    aviso.querySelector("span").textContent = d.ok ? "Agregado a tu cesta" : d.mensaje;
+    var a = d.articulo;
+    var foto = $("[data-panel-foto]");
+    foto.src = a.imagen || ""; foto.hidden = !a.imagen; foto.alt = a.nombre;
+    $("[data-panel-nombre]").textContent = a.nombre;
+    $("[data-panel-opcion]").textContent = [a.opcion, a.cantidad ? "Cantidad en tu cesta: " + a.cantidad : ""].filter(Boolean).join(" · ");
+    $("[data-panel-precio]").textContent = a.precio;
+    $("[data-panel-subtotal]").textContent = d.subtotal;
+    $("[data-panel-piezas]").textContent = d.piezas;
+    if (icono) {
+      var b = icono.querySelector(".ct-badge");
+      if (!b && d.piezas) { b = document.createElement("span"); b.className = "ct-badge"; b.setAttribute("aria-hidden", "true"); icono.appendChild(b); }
+      if (b) { b.textContent = d.piezas; b.classList.remove("ct-late"); void b.offsetWidth; b.classList.add("ct-late"); }
+      icono.setAttribute("aria-label", "Cesta, " + d.piezas + (d.piezas === 1 ? " pieza" : " piezas"));
+    }
+  };
+
+  document.querySelectorAll('form[action$="/cesta/agregar/"]').forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var boton = form.querySelector('[type="submit"]');
+      if (boton) boton.disabled = true;
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (d) {
+          pintar(d); abrir();
+          // Ajusta el máximo de piezas que aún se pueden agregar de este color.
+          var elegido = form.querySelector('input[name="variante"]:checked');
+          var cantidad = form.querySelector('input[name="cantidad"]');
+          if (elegido && cantidad && elegido.dataset.max) {
+            var resta = Math.max(0, parseInt(elegido.dataset.max, 10) - parseInt(cantidad.value, 10));
+            elegido.dataset.max = resta; cantidad.max = Math.max(1, resta); cantidad.value = 1;
+            cantidad.dispatchEvent(new Event("change"));
+          }
+        })
+        .catch(function () { form.submit(); })
+        .then(function () { if (boton) boton.disabled = false; });
     });
   });
 })();

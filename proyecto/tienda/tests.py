@@ -374,3 +374,31 @@ class FotosYCategoriasTests(TestCase):
             self.assertContains(r, 'data-color="café"', count=2)  # miniatura + opción
             self.assertContains(r, "?categoria=carteras")
             self.assertNotContains(r, "?categoria=billeteras")
+            # El inicio usa la foto del producto como portada de la colección y se puede ampliar en el detalle.
+            r = self.client.get("/")
+            self.assertContains(r, f'src="{p.imagen.url}" alt="" loading="lazy" data-paralaje')
+            self.assertContains(r, "Lo esencial, en piel de ternera")
+            r = self.client.get(p.get_absolute_url())
+            self.assertContains(r, "data-ampliar")
+            self.assertContains(r, 'id="galeria-fotos"')
+
+
+class CestaLateralTests(TestCase):
+    def test_agregar_sin_cambiar_de_pagina(self):
+        p = Producto.objects.create(clave="TA-1", nombre="Tarjetero", precio=395)
+        v = Variante.objects.create(producto=p, nombre="Negro", stock=2)
+        r = self.client.post("/cesta/agregar/", {"variante": v.pk, "cantidad": 1}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertTrue(d["ok"])
+        self.assertEqual(d["piezas"], 1)
+        self.assertEqual(d["subtotal"], "$395.00 MXN")
+        self.assertEqual(d["articulo"]["opcion"], "Negro")
+        # Pedir más de las que hay avisa y no deja mensajes pendientes para la siguiente página.
+        d = self.client.post("/cesta/agregar/", {"variante": v.pk, "cantidad": 5}, HTTP_X_REQUESTED_WITH="fetch").json()
+        self.assertFalse(d["ok"])
+        self.assertIn("Solo hay 2", d["mensaje"])
+        self.assertNotContains(self.client.get("/cesta/"), "Solo hay 2")
+        # Sin JavaScript sigue funcionando como antes (redirige).
+        r = self.client.post("/cesta/agregar/", {"variante": v.pk, "cantidad": 1})
+        self.assertEqual(r.status_code, 302)

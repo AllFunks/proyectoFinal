@@ -10,6 +10,21 @@ from pagos.models import Pedido, PedidoItem
 from .models import SEPARADOR_TALLA, TALLAS_CINTURON, largo_cinturon_cm, Categoria, Producto, Sucursal, TarifaEnvio, es_talla, partir_variante
 
 
+# Frase corta de cada categoría en el inicio (si no está aquí, se usa una general).
+LEMAS_CATEGORIA = {
+    "carteras": "Lo esencial, en piel de ternera que mejora con el uso.",
+    "tarjeteros": "Tus tarjetas en orden, en un perfil delgado.",
+    "maletas": "Para la oficina y el viaje, con presencia.",
+    "cinturones": "Siete tallas y ajuste a tu medida en sucursal.",
+}
+
+
+def _foto_de_categoria(categoria):
+    """Si la categoría no tiene foto propia, usa la del primer producto que tenga una."""
+    p = categoria.productos.filter(activo=True).exclude(imagen="").order_by("pk").first()
+    return p.imagen.url if p else ""
+
+
 def inicio(request):
     """Portada: video de fondo y «Lo más buscado» (los más vendidos primero)."""
     liberar_vencidas()
@@ -27,6 +42,9 @@ def inicio(request):
     for i, p in enumerate(productos):
         p.mas_vendido = i < 2 and vendidos.get(p.pk, 0) > 0 and not p.agotado
     categorias = list(Categoria.objects.en_tienda())
+    for c in categorias[:4]:
+        c.portada = c.imagen.url if c.imagen else _foto_de_categoria(c)
+        c.lema = LEMAS_CATEGORIA.get(c.slug, "Piel genuina, hecha en México.")
     return render(
         request,
         "tienda/inicio.html",
