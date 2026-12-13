@@ -23,10 +23,18 @@
 
   // ---------- Galería del producto ----------
   var principal = document.querySelector("[data-foto-principal]");
-  document.querySelectorAll("[data-miniatura]").forEach(function (m, _, todas) {
-    m.addEventListener("click", function () {
-      principal.src = m.dataset.miniatura;
-      todas.forEach(function (o) { o.setAttribute("aria-pressed", o === m ? "true" : "false"); });
+  var miniaturas = document.querySelectorAll("[data-miniatura]");
+  var verFoto = function (m) {
+    principal.src = m.dataset.miniatura;
+    miniaturas.forEach(function (o) { o.setAttribute("aria-pressed", o === m ? "true" : "false"); });
+  };
+  miniaturas.forEach(function (m) { m.addEventListener("click", function () { verFoto(m); }); });
+  // Al elegir un color, se muestra su foto (si tiene una marcada con ese color).
+  document.querySelectorAll('input[name="variante"][data-color]').forEach(function (r) {
+    r.addEventListener("change", function () {
+      var color = r.dataset.color;
+      var m = Array.prototype.find.call(miniaturas, function (x) { return x.dataset.color && color.indexOf(x.dataset.color) === 0; });
+      if (m) { verFoto(m); }
     });
   });
 

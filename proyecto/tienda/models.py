@@ -29,6 +29,12 @@ def partir_variante(nombre):
     return nombre.strip(), ""
 
 
+class CategoriaQuerySet(models.QuerySet):
+    def en_tienda(self):
+        """Visibles y con al menos un producto activo (las vacías no salen en el menú)."""
+        return self.filter(visible=True, productos__activo=True).distinct()
+
+
 class Categoria(models.Model):
     nombre = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
@@ -37,6 +43,7 @@ class Categoria(models.Model):
         help_text="Desmárcala para ocultar la categoría y sus productos de la tienda (por ejemplo, las que aún no lanzas).",
     )
     orden = models.PositiveSmallIntegerField(default=0, help_text="Orden en el menú (menor = primero).")
+    objects = CategoriaQuerySet.as_manager()
     imagen = models.ImageField(
         upload_to="categorias/", blank=True,
         help_text="Foto para el bloque «Compra por categoría» del inicio (vertical, 4:5).",
@@ -396,3 +403,27 @@ class VisitaDiaria(models.Model):
                 cls.objects.create(fecha=hoy, **{campo: 1})
             except Exception:  # otro proceso la creó al mismo tiempo
                 cls.objects.filter(fecha=hoy).update(**{campo: F(campo) + 1})
+
+
+class FotoProducto(models.Model):
+    """Fotos extra de un producto (además de la principal y la del cursor).
+
+    Si se indica ``color``, al elegir ese color en la página del producto se
+    muestra su foto.
+    """
+
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name="fotos")
+    imagen = models.ImageField(upload_to="productos/")
+    color = models.CharField(
+        max_length=40, blank=True,
+        help_text="Opcional. Escribe el color tal cual (ej. Negro) para mostrar esta foto al elegirlo.",
+    )
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "pk"]
+        verbose_name = "foto"
+        verbose_name_plural = "más fotos"
+
+    def __str__(self):
+        return f"Foto de {self.producto}" + (f" ({self.color})" if self.color else "")

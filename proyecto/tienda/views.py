@@ -26,7 +26,7 @@ def inicio(request):
     # Los 2 más vendidos (con ventas reales) llevan la etiqueta «Más vendido».
     for i, p in enumerate(productos):
         p.mas_vendido = i < 2 and vendidos.get(p.pk, 0) > 0 and not p.agotado
-    categorias = list(Categoria.objects.filter(visible=True))
+    categorias = list(Categoria.objects.en_tienda())
     return render(
         request,
         "tienda/inicio.html",
@@ -62,7 +62,7 @@ def catalogo(request):
         "tienda/catalogo.html",
         {
             "productos": productos,
-            "categorias": Categoria.objects.filter(visible=True),
+            "categorias": Categoria.objects.en_tienda(),
             "categoria_obj": Categoria.objects.filter(slug=categoria, visible=True).first() if categoria else None,
             "consulta": consulta,
             "categoria_actual": categoria,
@@ -99,6 +99,10 @@ def detalle(request, slug):
         for g in grupos:
             g["opciones"].sort(key=lambda o: (len(o["talla"]), o["talla"]))
     es_cinturon = bool(producto.categoria and producto.categoria.slug == "cinturones")
+    galeria = [{"url": producto.imagen.url, "color": ""}] if producto.imagen else []
+    if producto.imagen_2:
+        galeria.append({"url": producto.imagen_2.url, "color": ""})
+    galeria += [{"url": f.imagen.url, "color": f.color.strip()} for f in producto.fotos.all()]
     return render(
         request,
         "tienda/detalle.html",
@@ -110,6 +114,7 @@ def detalle(request, slug):
             "en_cesta": sum(o["en_cesta"] for o in opciones),
             "relacionados": _relacionados(producto),
             "etiqueta_opciones": etiqueta,
+            "galeria": galeria,
             "grupos": grupos,
             "es_cinturon": es_cinturon,
             "tallas_cinturon": [(t, largo_cinturon_cm(t)) for t in TALLAS_CINTURON],

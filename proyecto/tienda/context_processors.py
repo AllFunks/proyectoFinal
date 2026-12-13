@@ -10,7 +10,7 @@ def menu(request):
     if len(whatsapp) == 10:  # número mexicano sin lada de país
         whatsapp = "52" + whatsapp
     return {
-        "menu_categorias": list(Categoria.objects.filter(visible=True)[:5]),
+        "menu_categorias": list(Categoria.objects.en_tienda()[:6]),
         "contacto_whatsapp": whatsapp,
         "contacto_email": settings.TIENDA_EMAIL_CONTACTO,
         "contacto_instagram": settings.TIENDA_INSTAGRAM,
