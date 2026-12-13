@@ -1,0 +1,8 @@
+{% extends "pagos/correos/_base.html" %}
+{% block cuerpo %}
+<h1 style="font-size:20px;font-weight:normal;margin:0 0 12px">Tu pedido está listo para recoger</h1>
+<p style="margin:0">Hola, {{ pedido.nombre }}. Tu pedido <strong>{{ numero }}</strong> ya te espera en nuestra sucursal.</p>
+<p style="margin:16px 0;padding:14px 16px;background:#F6F1E7;border:1px solid #E4DACA"><strong>{{ pedido.sucursal.nombre }}</strong><br>{{ pedido.sucursal.direccion }}{% if pedido.sucursal.horario %}<br>{{ pedido.sucursal.horario }}{% endif %}<br><a href="{{ pedido.sucursal.mapa_url }}" style="color:#8A6A35">Cómo llegar</a></p>
+<p style="margin:0">Menciona tu número de pedido <strong>{{ numero }}</strong> y el nombre de quien compró. Si va otra persona por él, que lleve este correo.</p>
+{% include "pagos/correos/_resumen.html" %}
+{% endblock %}

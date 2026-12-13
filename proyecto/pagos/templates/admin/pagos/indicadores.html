@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load tienda_extras %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Inicio</a> › <a href="{% url 'admin:pagos_pedido_changelist' %}">Pedidos</a> › Indicadores</div>{% endblock %}
+{% block content %}
+<p>
+  Periodo:
+  {% for d in opciones_dias %}{% if d == k.dias %}<strong>{{ d }} días</strong>{% else %}<a href="?dias={{ d }}">{{ d }} días</a>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}
+  <span style="color: var(--body-quiet-color)"> · del {{ k.desde|date:"j M Y" }} al {{ k.hasta|date:"j M Y" }}</span>
+</p>
+{% include "admin/pagos/_kpis.html" %}
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px">
+  <div class="module">
+    <h2>Lo más vendido</h2>
+    <table style="width: 100%">
+      <thead><tr><th>Producto</th><th style="text-align: right">Piezas</th></tr></thead>
+      <tbody>{% for titulo, n in k.top %}<tr><td>{{ titulo }}</td><td style="text-align: right">{{ n }}</td></tr>{% empty %}<tr><td colspan="2">Aún no hay ventas en este periodo.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="module">
+    <h2>Cómo pagan</h2>
+    <table style="width: 100%">
+      <thead><tr><th>Método</th><th style="text-align: right">Pedidos</th></tr></thead>
+      <tbody>{% for metodo, n in k.metodos %}<tr><td>{{ metodo }}</td><td style="text-align: right">{{ n }}</td></tr>{% empty %}<tr><td colspan="2">Aún no hay ventas en este periodo.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+<div class="module" style="margin-top: 20px">
+  <h2>Cómo se calculan</h2>
+  <ul style="padding: 12px 24px; line-height: 1.7">
+    <li><strong>Conversión</strong> = pedidos pagados ÷ visitas. Una visita es un navegador distinto por día (no cuenta robots ni a ti cuando entras al admin).</li>
+    <li><strong>Abandono de cesta</strong> = visitantes que agregaron algo a la cesta y no llegaron a «Datos de entrega».</li>
+    <li><strong>Abandono del pago</strong> = pedidos creados que no se pagaron. A ellos les llega un correo de recordatorio {{ horas_recordatorio|default:"2" }} horas después.</li>
+    <li><strong>Ticket promedio</strong> = ventas ÷ pedidos pagados (incluye envío).</li>
+  </ul>
+</div>
+{% endblock %}

@@ -51,3 +51,17 @@ Genera la clave con:
 `python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`
 
 Reinicia el servidor después de cambiar `.env`.
+
+## Recordatorio de pago pendiente
+
+Si un cliente crea su pedido y no lo paga, a las `TIENDA_RECORDATORIO_HORAS` (2 por defecto) le llega un correo «¿Terminamos tu compra?» con un botón para pagar. Se manda una sola vez, nunca a quien ya pagó después con el mismo correo ni a quien tiene una ficha de OXXO/SPEI en curso.
+
+La tienda lo revisa sola cada 15 minutos aprovechando las visitas. En PythonAnywhere también puedes programarlo (pestaña *Tasks*, cada hora):
+
+```
+cd ~/proyectoFinal/proyecto && ~/.virtualenvs/citadino/bin/python manage.py recordar_pagos
+```
+
+## Recoger en sucursal
+
+El cliente elige «Recoger en sucursal» y la sucursal; no paga envío. Cuando el pedido esté en la sucursal, en el admin selecciona el pedido y usa **«Avisar que está listo para recoger»**.

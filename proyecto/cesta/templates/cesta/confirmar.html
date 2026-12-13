@@ -1,25 +1,49 @@
 {% extends "todo/layout.html" %}
 {% load tienda_extras %}
-{% block titulo %}Datos de envío · Citadino{% endblock %}
+{% block titulo %}Datos de entrega · Citadino{% endblock %}
 {% block content %}
 {% include "cesta/_pasos.html" with paso=2 %}
 <div class="ct-compra">
   <div class="ct-compra-principal ct-panel">
-    <h1 style="margin: 0 0 6px">Datos de envío</h1>
+    <h1 style="margin: 0 0 6px">Datos de entrega</h1>
     <p class="ct-nota" style="margin: 0 0 24px; line-height: 1.6">No necesitas crear una cuenta. Empieza por tu correo: si tu navegador tiene tus datos guardados, te ofrecerá llenar el resto.</p>
     {% include "pagos/_mensajes.html" %}
     <form method="post" novalidate data-url-cp="{% url 'cesta:codigo_postal' '00000' %}">
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
       <div class="ct-form">
-        {% for campo in form %}
-          <div class="ct-campo {% if campo.name in 'email calle referencias' %}ct-campo-ancho{% endif %}">
-            <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-            {{ campo }}
-            {% if campo.name == "cp" %}<span class="ct-ayuda" id="cp-ayuda" aria-live="polite">Colonia, ciudad y estado se llenan solos.</span>{% endif %}
-            {% for e in campo.errors %}<span class="ct-error">{{ e }}</span>{% endfor %}
-          </div>
-        {% endfor %}
+        {% for campo in form %}{% if campo.name in "email nombre telefono" %}
+          {% include "cesta/_campo.html" %}
+        {% endif %}{% endfor %}
+      </div>
+
+      {% with campo=form.entrega %}
+      <fieldset class="ct-entrega" data-entrega>
+        <legend>{{ campo.label }}</legend>
+        <div class="ct-entrega-opciones">
+          {% for opcion in campo %}
+            <label class="ct-entrega-opcion">
+              {{ opcion.tag }}
+              <span>
+                <strong>{{ opcion.choice_label }}</strong>
+                <small>{% if opcion.data.value == "sucursal" %}Sin costo · {% for s in sucursales %}{{ s.nombre }}{% if not forloop.last %} o {% endif %}{% endfor %}{% else %}A todo México · {% if envio_gratis_global %}gratis desde ${{ envio_gratis_global|pesos:0 }}{% else %}según tu estado{% endif %}{% endif %}</small>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        {% for e in campo.errors %}<span class="ct-error">{{ e }}</span>{% endfor %}
+      </fieldset>
+      {% endwith %}
+
+      <div class="ct-form" data-solo-sucursal>
+        {% with campo=form.sucursal %}{% include "cesta/_campo.html" with ancho=True %}{% endwith %}
+        <p class="ct-ayuda ct-campo-ancho" style="margin: 0">Te avisamos por correo cuando tu pedido esté listo para recoger. Trae tu número de pedido.</p>
+      </div>
+
+      <div class="ct-form" data-solo-domicilio>
+        {% for campo in form %}{% if campo.name in "calle interior cp colonia ciudad estado_envio referencias" %}
+          {% include "cesta/_campo.html" %}
+        {% endif %}{% endfor %}
       </div>
       <datalist id="colonias-cp"></datalist>
       <p class="ct-ayuda" style="margin: 20px 0 0">Al continuar te apartamos las piezas por {{ minutos_apartado }} minutos mientras pagas, y aceptas los <a href="{% url 'terminos' %}" target="_blank">términos de venta</a> y el <a href="{% url 'privacidad' %}" target="_blank">aviso de privacidad</a>.</p>

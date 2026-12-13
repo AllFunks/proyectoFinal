@@ -364,3 +364,35 @@ class Sucursal(models.Model):
         from urllib.parse import quote_plus
 
         return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(self.direccion)
+
+
+class VisitaDiaria(models.Model):
+    """Conteo anónimo por día para los indicadores (sin cookies de terceros).
+
+    ``visitas``: navegadores distintos que vieron la tienda ese día.
+    ``cestas``: de ellos, cuántos agregaron algo a la cesta.
+    """
+
+    fecha = models.DateField(unique=True)
+    visitas = models.PositiveIntegerField(default=0)
+    cestas = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-fecha"]
+        verbose_name = "visitas del día"
+        verbose_name_plural = "visitas por día"
+
+    def __str__(self):
+        return f"{self.fecha}: {self.visitas} visitas"
+
+    @classmethod
+    def sumar(cls, campo):
+        from django.db.models import F
+        from django.utils import timezone
+
+        hoy = timezone.localdate()
+        if not cls.objects.filter(fecha=hoy).update(**{campo: F(campo) + 1}):
+            try:
+                cls.objects.create(fecha=hoy, **{campo: 1})
+            except Exception:  # otro proceso la creó al mismo tiempo
+                cls.objects.filter(fecha=hoy).update(**{campo: F(campo) + 1})

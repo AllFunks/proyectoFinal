@@ -109,7 +109,17 @@
     var pesos = function (n) {
       return "$" + n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
+    var radiosEntrega = document.querySelectorAll('[name="entrega"]');
+    var enSucursal = function () {
+      var r = document.querySelector('[name="entrega"]:checked');
+      return r && r.value === "sucursal";
+    };
     var actualizar = function () {
+      if (enSucursal()) {
+        celdaEnvio.textContent = "Gratis · en sucursal";
+        celdaTotal.textContent = pesos(subtotal) + " MXN";
+        return;
+      }
       var c = costos[selEstado.value];
       if (c === undefined) {
         celdaEnvio.textContent = "Elige tu estado";
@@ -121,7 +131,15 @@
       celdaTotal.textContent = pesos(subtotal + c) + " MXN";
     };
     selEstado.addEventListener("change", actualizar);
-    actualizar();
+    // Envío a domicilio o recoger en sucursal: muestra solo los campos que aplican.
+    var mostrarEntrega = function () {
+      var sucursal = enSucursal();
+      document.querySelectorAll("[data-solo-sucursal]").forEach(function (b) { b.hidden = !sucursal; });
+      document.querySelectorAll("[data-solo-domicilio]").forEach(function (b) { b.hidden = sucursal; });
+      actualizar();
+    };
+    radiosEntrega.forEach(function (r) { r.addEventListener("change", mostrarEntrega); });
+    mostrarEntrega();
   }
 
   // ---------- Franja de anuncios: rota cada 4 s ----------

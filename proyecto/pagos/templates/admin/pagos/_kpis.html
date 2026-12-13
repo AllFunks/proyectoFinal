@@ -1,0 +1,21 @@
+{% load tienda_extras %}
+<style>
+  .kpi-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0 0 20px; }
+  .kpi { background: var(--body-bg); border: 1px solid var(--hairline-color); border-top: 3px solid #8A6A35; padding: 14px 16px; }
+  .kpi h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--body-quiet-color); font-weight: 600; background: none; padding: 0; }
+  .kpi .valor { font-size: 24px; font-weight: 600; color: var(--body-fg); line-height: 1.2; }
+  .kpi .nota { font-size: 12px; color: var(--body-quiet-color); margin-top: 4px; }
+  .kpi .sube { color: #1E7B3A; } .kpi .baja { color: #A4262C; }
+  .kpi-alerta { border-top-color: #A4262C; }
+</style>
+<div class="kpi-rejilla">
+  <div class="kpi"><h3>Ventas</h3><div class="valor">${{ k.ventas|pesos }}</div>
+    <div class="nota">{% if k.cambio_ventas != None %}<span class="{% if k.cambio_ventas >= 0 %}sube{% else %}baja{% endif %}">{% if k.cambio_ventas >= 0 %}▲{% else %}▼{% endif %} {{ k.cambio_ventas }}%</span> vs. periodo anterior{% else %}{{ k.pagados }} pedido{{ k.pagados|pluralize }} pagado{{ k.pagados|pluralize }}{% endif %}</div></div>
+  <div class="kpi"><h3>Pedidos pagados</h3><div class="valor">{{ k.pagados }}</div><div class="nota">{{ k.piezas }} pieza{{ k.piezas|pluralize }} vendida{{ k.piezas|pluralize }}</div></div>
+  <div class="kpi"><h3>Ticket promedio</h3><div class="valor">{% if k.ticket %}${{ k.ticket|pesos }}{% else %}—{% endif %}</div><div class="nota">Venta promedio por pedido</div></div>
+  <div class="kpi"><h3>Conversión</h3><div class="valor">{% if k.conversion != None %}{{ k.conversion }}%{% else %}—{% endif %}</div><div class="nota">{{ k.pagados }} compra{{ k.pagados|pluralize }} de {{ k.visitas }} visita{{ k.visitas|pluralize }}</div></div>
+  <div class="kpi"><h3>Abandono de cesta</h3><div class="valor">{% if k.abandono_cesta != None %}{{ k.abandono_cesta }}%{% else %}—{% endif %}</div><div class="nota">{{ k.cestas }} cesta{{ k.cestas|pluralize }}, {{ k.pedidos }} llegaron a datos de entrega</div></div>
+  <div class="kpi"><h3>Abandono del pago</h3><div class="valor">{% if k.abandono_pago != None %}{{ k.abandono_pago }}%{% else %}—{% endif %}</div><div class="nota">{{ k.sin_pagar }} pedido{{ k.sin_pagar|pluralize }} sin pagar · {{ k.recordatorios }} recordatorio{{ k.recordatorios|pluralize }}</div></div>
+  <div class="kpi"><h3>Recuperados</h3><div class="valor">{{ k.recuperados }}</div><div class="nota">Pagaron tras el recordatorio · ${{ k.ventas_recuperadas|pesos }}</div></div>
+  <div class="kpi {% if k.por_enviar %}kpi-alerta{% endif %}"><h3>Por enviar o avisar</h3><div class="valor">{{ k.por_enviar }}</div><div class="nota">{{ k.a_domicilio }} a domicilio · {{ k.en_sucursal }} en sucursal</div></div>
+</div>
