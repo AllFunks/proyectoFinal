@@ -155,6 +155,7 @@ class AdminTests(TestCase):
             "clave": p.clave, "nombre": p.nombre, "slug": p.slug, "categoria": "", "descripcion": "",
             "precio": "500.00", "activo": "on", "tamano_envio": "accesorio",
             "variantes-TOTAL_FORMS": "1", "variantes-INITIAL_FORMS": "1",
+            "fotos-TOTAL_FORMS": "0", "fotos-INITIAL_FORMS": "0",
             "variantes-MIN_NUM_FORMS": "0", "variantes-MAX_NUM_FORMS": "1000",
             "variantes-0-id": v.pk, "variantes-0-producto": p.pk, "variantes-0-nombre": "Negro",
             "variantes-0-sku": v.sku, "variantes-0-orden": "0",
@@ -249,14 +250,17 @@ class DisenoTiendaTests(TestCase):
 class TiendaProfesionalTests(TestCase):
     def test_categorias_futuras_ocultas(self):
         visibles = list(Categoria.objects.filter(visible=True).values_list("nombre", flat=True))
-        self.assertEqual(visibles, ["Cinturones", "Billeteras", "Tarjeteros"])
+        self.assertEqual(visibles, ["Carteras", "Tarjeteros", "Maletas", "Cinturones"])
         self.assertTrue(Categoria.objects.filter(nombre="Bolsos", visible=False).exists())
         bolsos = Categoria.objects.get(nombre="Bolsos")
         oculto = Producto.objects.create(clave="BO-1", nombre="Bolso oculto", precio=900, categoria=bolsos)
         Variante.objects.create(producto=oculto, nombre="Negro", stock=2)
         r = self.client.get(reverse("tienda:catalogo"))
         self.assertNotContains(r, "Bolso oculto")
-        self.assertContains(r, "Cinturones")
+        self.assertNotContains(r, "?categoria=cinturones")  # sin productos no sale en el menú
+        cint = Producto.objects.create(clave="CI-1", nombre="Cinturón", precio=700, categoria=Categoria.objects.get(nombre="Cinturones"))
+        Variante.objects.create(producto=cint, nombre="32", stock=1)
+        self.assertContains(self.client.get(reverse("tienda:catalogo")), "?categoria=cinturones")
         self.assertEqual(self.client.get(oculto.get_absolute_url()).status_code, 404)
 
     def test_paginas_informativas(self):
@@ -345,3 +349,28 @@ class AjustesDiciembreTests(TestCase):
         self.assertContains(r, "Ajuste de talla de cinturones")
         self.assertContains(r, "citadino.cholula@hotmail.com")
         self.assertContains(self.client.get(reverse("privacidad")), "Citadino, con domicilio")
+
+
+class FotosYCategoriasTests(TestCase):
+    def test_galeria_con_foto_por_color(self):
+        import tempfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+
+        from .models import FotoProducto
+
+        gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x00\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            cart = Categoria.objects.get(nombre="Carteras")
+            p = Producto.objects.create(clave="BI-25A", nombre="Cartera", precio=500, categoria=cart,
+                                        imagen=SimpleUploadedFile("a.gif", gif))
+            Variante.objects.create(producto=p, nombre="Negro", stock=5)
+            Variante.objects.create(producto=p, nombre="Café", stock=5)
+            FotoProducto.objects.create(producto=p, imagen=SimpleUploadedFile("cafe.gif", gif), color="Café")
+            FotoProducto.objects.create(producto=p, imagen=SimpleUploadedFile("negro.gif", gif), color="Negro")
+            r = self.client.get(p.get_absolute_url())
+            self.assertContains(r, "data-miniatura=", count=3)
+            self.assertContains(r, 'data-color="café"', count=2)  # miniatura + opción
+            self.assertContains(r, "?categoria=carteras")
+            self.assertNotContains(r, "?categoria=billeteras")

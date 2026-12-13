@@ -11,7 +11,7 @@ from django.utils.html import format_html
 from . import inventario, reportes
 from .importar import aplicar, analizar, exportar_excel
 from .models import (
-    SEPARADOR_TALLA, TALLAS_CINTURON, Categoria, CodigoPostal, MovimientoInventario, Producto, Sucursal,
+    SEPARADOR_TALLA, TALLAS_CINTURON, Categoria, CodigoPostal, FotoProducto, MovimientoInventario, Producto, Sucursal,
     TarifaEnvio, Variante, partir_variante,
 )
 
@@ -30,6 +30,12 @@ class CategoriaAdmin(admin.ModelAdmin):
     fields = ("nombre", "slug", "visible", "orden", "imagen")
     list_editable = ("visible", "orden")
     prepopulated_fields = {"slug": ("nombre",)}
+
+
+class FotoInline(admin.TabularInline):
+    model = FotoProducto
+    extra = 1
+    fields = ("imagen", "color", "orden")
 
 
 class VarianteInline(admin.TabularInline):
@@ -66,7 +72,7 @@ class ProductoAdmin(admin.ModelAdmin):
     list_filter = ("activo", "categoria", "tamano_envio")
     search_fields = ("clave", "nombre", "variantes__sku")
     prepopulated_fields = {"slug": ("nombre",)}
-    inlines = [VarianteInline]
+    inlines = [VarianteInline, FotoInline]
     fieldsets = (
         (None, {"fields": ("clave", "nombre", "slug", "categoria", "precio", "activo")}),
         ("Fotos", {"fields": ("imagen", "imagen_2")}),
