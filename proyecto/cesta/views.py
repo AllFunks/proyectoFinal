@@ -71,16 +71,40 @@ def agregar(request):
         VisitaDiaria.sumar("cestas")
     ahora = cesta.agregar(variante, pedidas)
     if variante.agotado:
-        messages.error(request, f"Lo sentimos, «{variante}» está agotado.")
+        nivel, texto = messages.ERROR, f"Lo sentimos, «{variante}» está agotado."
     elif ahora - antes < pedidas:
-        messages.warning(
-            request,
+        nivel, texto = (
+            messages.WARNING,
             f"Solo hay {variante.stock} piezas de «{variante}»; "
             f"tienes {ahora} en tu cesta, el máximo disponible.",
         )
     else:
-        messages.success(request, f"Agregamos «{variante}» a tu cesta.")
+        nivel, texto = messages.SUCCESS, f"Agregamos «{variante}» a tu cesta."
+    if request.headers.get("X-Requested-With") == "fetch":
+        return _respuesta_panel(request, cesta, variante, nivel, texto)
+    messages.add_message(request, nivel, texto)
     return _regresar(request)
+
+
+def _respuesta_panel(request, cesta, variante, nivel, texto):
+    """Datos para la cesta lateral que se abre al agregar sin cambiar de página."""
+    lineas, _ = cesta.revisar()
+    producto = variante.producto
+    return JsonResponse(
+        {
+            "ok": nivel == messages.SUCCESS,
+            "mensaje": texto,
+            "piezas": len(cesta),
+            "subtotal": f"${Cesta.total(lineas):,.2f} MXN",
+            "articulo": {
+                "nombre": producto.nombre,
+                "opcion": "" if variante.nombre == "Único" else variante.nombre,
+                "precio": f"${producto.precio:,.2f} MXN",
+                "cantidad": cesta.cantidad_de(variante),
+                "imagen": producto.imagen.url if producto.imagen else "",
+            },
+        }
+    )
 
 
 @require_POST

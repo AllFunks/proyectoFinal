@@ -1,5 +1,6 @@
 {% extends "todo/layout.html" %}
 {% load tienda_extras %}
+{% block clase_body %}ct-inicio{% endblock %}
 {% block pagina %}
 <section class="ct-hero">
   {% if video_portada %}
@@ -41,19 +42,21 @@
 </section>
 
 {% if categorias_inicio %}
-<section class="ct-contenedor ct-seccion ct-revelar" aria-labelledby="titulo-categorias" style="padding-bottom: 0">
-  <div class="ct-encabezado-seccion">
-    <div class="ct-ceja">Compra por categoría</div>
-    <h2 id="titulo-categorias" class="ct-seccion-titulo">Encuentra tu pieza</h2>
-  </div>
-  <div class="ct-categorias">
-    {% for c in categorias_inicio %}
-      <a class="ct-categoria ct-categoria-{{ forloop.counter }}" href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}">
-        {% if c.imagen %}<img src="{{ c.imagen.url }}" alt="" loading="lazy">{% endif %}
-        <span class="ct-categoria-texto"><strong>{{ c.nombre }}</strong><span>Ver colección</span></span>
+<section class="ct-editorial" aria-labelledby="titulo-colecciones">
+  <h2 id="titulo-colecciones" class="ct-oculto">Compra por categoría</h2>
+  {% for c in categorias_inicio %}
+    <article class="ct-panel-cat {% if forloop.counter|divisibleby:2 %}ct-panel-inverso{% endif %} ct-revelar">
+      <a class="ct-panel-foto" href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}" tabindex="-1" aria-hidden="true">
+        {% if c.portada %}<img src="{{ c.portada }}" alt="" loading="lazy" data-paralaje>{% else %}<span class="ct-panel-vacio ct-categoria-{{ forloop.counter }}"></span>{% endif %}
       </a>
-    {% endfor %}
-  </div>
+      <div class="ct-panel-texto">
+        <div class="ct-ceja">Colección {{ forloop.counter|stringformat:"02d" }}</div>
+        <h2>{{ c.nombre }}</h2>
+        <p>{{ c.lema }}</p>
+        <a class="ct-enlace-linea" href="{% url 'tienda:catalogo' %}?categoria={{ c.slug }}">Descubrir</a>
+      </div>
+    </article>
+  {% endfor %}
 </section>
 {% endif %}
 

@@ -15,9 +15,12 @@
 
 <div class="ct-detalle ct-revelar">
   <div class="ct-galeria">
-    <div class="ct-foto">
+    <div class="ct-foto" {% if galeria %}data-zoom{% endif %}>
       {% if galeria %}
         <img src="{{ galeria.0.url }}" alt="{{ producto.nombre }}" data-foto-principal>
+        <button type="button" class="ct-ampliar" data-ampliar aria-label="Ver fotos en pantalla completa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
       {% else %}
         <div class="ct-foto-vacia">Foto próximamente</div>
       {% endif %}
@@ -140,6 +143,19 @@
     </div>
   </div>
 </div>
+
+{% if galeria %}
+<div class="ct-visor" data-visor role="dialog" aria-modal="true" aria-label="Fotos de {{ producto.nombre }}" hidden>
+  <img src="" alt="{{ producto.nombre }}">
+  <button type="button" class="ct-visor-cerrar" data-visor-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  {% if galeria|length > 1 %}
+  <button type="button" class="ct-visor-ant" data-visor-paso="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button type="button" class="ct-visor-sig" data-visor-paso="1" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  {% endif %}
+  <div class="ct-visor-cuenta" data-visor-cuenta></div>
+</div>
+{{ galeria|json_script:"galeria-fotos" }}
+{% endif %}
 
 {% if relacionados %}
 <section class="ct-seccion ct-revelar" style="padding-bottom: 0">
