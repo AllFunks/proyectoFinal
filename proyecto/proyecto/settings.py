@@ -240,3 +240,10 @@ MERCADOPAGO_EXCLUIR_TIPOS = [
 ]
 # Dirección pública del sitio, para que Mercado Pago sepa a dónde regresar al cliente.
 SITE_URL = os.environ.get('SITE_URL', 'http://127.0.0.1:8000')
+
+# En el servidor (SITE_URL con https): formularios y sesión solo por https.
+if SITE_URL.startswith('https://'):
+    CSRF_TRUSTED_ORIGINS = [SITE_URL.rstrip('/')]
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
