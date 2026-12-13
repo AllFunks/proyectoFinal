@@ -537,3 +537,49 @@ body.ct-header-oculto .ct-header { transform: translateY(-100%); box-shadow: non
   .ct-header, .ct-panel-cesta-caja, .ct-visor, .ct-visor img, .ct-panel-foto img { transition: none !important; }
   [data-paralaje] { transform: none !important; }
 }
+
+/* ---------- Pie de página elegante ---------- */
+.ct-pie { position: relative; padding-top: 56px; border-top: 1px solid rgba(217, 183, 126, .25); }
+.ct-pie-marca { display: flex; align-items: center; gap: 28px; }
+.ct-pie-linea { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(217, 183, 126, .55)); }
+.ct-pie-linea:last-child { background: linear-gradient(90deg, rgba(217, 183, 126, .55), transparent); }
+.ct-pie-logo img { display: block; height: 96px; width: auto; border-radius: 50%; box-shadow: 0 0 0 1px rgba(217, 183, 126, .35), 0 0 0 8px rgba(217, 183, 126, .06); transition: box-shadow .5s ease; }
+.ct-pie-logo:hover img { box-shadow: 0 0 0 1px rgba(217, 183, 126, .8), 0 0 0 10px rgba(217, 183, 126, .1); }
+.ct-pie-lema { text-align: center; margin: 22px 0 0; color: var(--dorado); font-size: 12px; letter-spacing: .42em; text-transform: uppercase; padding-left: .42em; }
+.ct-pie .ct-pie-fila { padding-top: 56px; padding-bottom: 56px; gap: 40px; }
+.ct-pie .ct-pie-fila > div { gap: 12px; }
+.ct-pie .ct-pie-fila strong { color: var(--dorado); margin-bottom: 6px; font-size: 12px; letter-spacing: .3em; }
+.ct-pie .ct-pie-fila a:not(.ct-redes a) { align-self: flex-start; text-decoration: none; letter-spacing: .03em; background: linear-gradient(var(--dorado), var(--dorado)) left bottom / 0 1px no-repeat; padding-bottom: 2px; transition: background-size .4s cubic-bezier(.2, .7, .2, 1), color .3s ease; }
+.ct-pie .ct-pie-fila a:not(.ct-redes a):hover { background-size: 100% 1px; color: var(--crema-texto); }
+.ct-pie .ct-redes { margin-top: 10px; }
+.ct-pie .ct-redes a { transition: border-color .3s ease, color .3s ease, transform .3s ease; }
+.ct-pie .ct-redes a:hover { border-color: var(--dorado); color: var(--dorado); transform: translateY(-2px); }
+.ct-pie-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding-top: 22px; padding-bottom: 26px; border-top: 1px solid var(--marino-linea); font-size: 12px; letter-spacing: .08em; }
+.ct-pie-base .ct-pagos { padding-bottom: 0; }
+.ct-pie-base .ct-pie-acceso { padding-bottom: 0; }
+@media (max-width: 760px) {
+  .ct-pie-logo img { height: 76px; }
+  .ct-pie-lema { letter-spacing: .24em; padding: 0 16px; line-height: 1.8; }
+  .ct-pie .ct-pie-fila { grid-template-columns: 1fr 1fr; gap: 36px 20px; padding-top: 40px; padding-bottom: 40px; }
+  .ct-pie-base { flex-direction: column; text-align: center; }
+  .ct-pie-base .ct-pagos { justify-content: center; }
+}
+
+/* ---------- Transiciones entre páginas ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: ct-sale .28s ease both; }
+::view-transition-new(root) { animation: ct-llega .55s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes ct-sale { to { opacity: 0; } }
+@keyframes ct-llega { from { opacity: 0; transform: translateY(14px); } }
+/* Navegadores sin transiciones entre páginas: la página aparece suave al cargar. */
+@supports not (view-transition-name: none) {
+  .ct-main, .ct-hero, .ct-editorial { animation: ct-llega .6s cubic-bezier(.2, .7, .2, 1) both; }
+}
+/* Enlaces de texto con subrayado dorado que se dibuja. */
+.ct-main p a, .ct-migas a, .ct-acordeon a { text-decoration: none; background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat; transition: background-size .4s cubic-bezier(.2, .7, .2, 1), color .3s ease; }
+.ct-main p a:hover, .ct-migas a:hover, .ct-acordeon a:hover { color: var(--dorado-texto); background-image: linear-gradient(var(--dorado-texto), var(--dorado-texto)); animation: ct-subraya .45s cubic-bezier(.2, .7, .2, 1); }
+@keyframes ct-subraya { from { background-size: 0 1px; } to { background-size: 100% 1px; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .ct-main, .ct-hero, .ct-editorial { animation: none !important; }
+}

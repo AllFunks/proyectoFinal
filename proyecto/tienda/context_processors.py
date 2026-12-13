@@ -1,7 +1,7 @@
 from django.conf import settings
 
 from . import envio
-from .models import Categoria
+from .models import Categoria, Sucursal
 
 
 def menu(request):
@@ -16,4 +16,5 @@ def menu(request):
         "contacto_instagram": settings.TIENDA_INSTAGRAM,
         "envio_gratis_global": envio.gratis_desde(),
         "legal_domicilio": settings.TIENDA_DOMICILIO,
+        "pie_sucursales": list(Sucursal.objects.values_list("nombre", flat=True)[:4]),
     }
